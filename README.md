@@ -115,6 +115,7 @@ The functional and touch suites also fail on any console error or warning. Scree
 - `DESIGN.md` records the design system, "The Departures Board": colours for both themes, type, layout, components and the rules behind them, taken from the shipped CSS.
 - `PRODUCT.md` is the product brief. Lines marked "(inferred)" are assumptions still to confirm.
 - `.impeccable/design.json` is a machine-readable copy of `DESIGN.md`, and `.impeccable/surfaces/index-html.md` is the design direction the board was built to.
+- `.impeccable/config.json` records one design-checker exception, with its reason: "cramped padding" on the journal's frame in `index.html`. It is a false positive, because the table cells inset the text by 8px 10px and the checker only reads the frame's own padding.
 
 ## Credits
 

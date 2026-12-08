@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-08T20:43:15.447Z",
+        "reason": "Agent: false positive. Measured in Chromium: journal text sits 8px from the frame's top and bottom and 11px from its left edge, because the table cells are padded 8px 10px; the check reads only the wrapper's zero padding"
+      }
+    ]
+  }
+}
