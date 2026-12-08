@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Docket</title>
+  <rect width="64" height="64" rx="12" fill="#15171A"/>
+  <rect x="14" y="10" width="36" height="44" rx="4" fill="#2B2F35"/>
+  <path d="M22 20h8.5c7.2 0 12 4.6 12 12s-4.8 12-12 12H22Z M27.5 25v14h3c3.9 0 6.4-2.7 6.4-7s-2.5-7-6.4-7Z" fill="#F4F1E8" fill-rule="evenodd"/>
+  <rect x="14" y="31.25" width="36" height="1.5" fill="#0B0C0E"/>
+  <rect x="14" y="56" width="36" height="3" rx="1.5" fill="#F7C948"/>
+</svg>

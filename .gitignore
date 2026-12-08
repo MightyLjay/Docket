@@ -1,0 +1,10 @@
+# Impeccable: state that belongs to one machine, never committed
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+
+# Dependencies for the browser checks (npm install)
+node_modules/
+
+# Operating system files
+.DS_Store
+Thumbs.db

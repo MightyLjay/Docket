@@ -1,0 +1,525 @@
+// @ts-check
+/**
+ * The board model: plain data and pure functions, with no DOM and no storage.
+ *
+ * Every change is an action. apply() returns the next board and the action
+ * that reverses it, so undo is just another action. That keeps undo correct
+ * when several tabs edit the same board: undoing your move does not roll back
+ * a card someone added in another tab.
+ */
+
+/** @typedef {{ id: string, title: string, notes: string, createdAt: number, updatedAt: number }} Card */
+/** @typedef {{ id: string, title: string, cardIds: string[] }} Column */
+/** @typedef {{ title: string, columns: Column[], cards: Record<string, Card> }} Board */
+/** @typedef {{ type: string, at?: number, [key: string]: any }} Action */
+/** @typedef {{ board: Board, inverse: Action | null, changed: boolean }} Result */
+/** @typedef {{ verb: string, subject: string, detail: string }} Summary */
+
+export const LIMITS = Object.freeze({
+  boardTitle: 60,
+  columnTitle: 40,
+  cardTitle: 200,
+  notes: 5000,
+  columns: 12,
+  cards: 2000,
+});
+
+/**
+ * @param {Board} board
+ * @param {Action} action
+ * @returns {Result}
+ */
+export function apply(board, action) {
+  switch (action && action.type) {
+    case 'card/add': return addCard(board, action);
+    case 'card/edit': return editCard(board, action);
+    case 'card/move': return moveCard(board, action);
+    case 'card/delete': return deleteCard(board, action);
+    case 'column/add': return addColumn(board, action);
+    case 'column/rename': return renameColumn(board, action);
+    case 'column/move': return moveColumn(board, action);
+    case 'column/delete': return deleteColumn(board, action);
+    case 'board/rename': return renameBoard(board, action);
+    case 'board/replace': return replaceBoard(board, action);
+    default: return unchanged(board);
+  }
+}
+
+/** @param {Board} board @returns {Result} */
+function unchanged(board) {
+  return { board, inverse: null, changed: false };
+}
+
+/* ---------- Cards ---------- */
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function addCard(board, { card, columnId, index, at }) {
+  const column = board.columns.find((c) => c.id === columnId);
+  if (!column || !card || typeof card.id !== 'string' || board.cards[card.id]) return unchanged(board);
+  if (Object.keys(board.cards).length >= LIMITS.cards) return unchanged(board);
+  const title = cleanLine(card.title, LIMITS.cardTitle);
+  if (!title) return unchanged(board);
+  const time = at ?? 0;
+  /** @type {Card} */
+  const next = {
+    id: card.id,
+    title,
+    notes: cleanText(card.notes, LIMITS.notes),
+    createdAt: finite(card.createdAt, time),
+    updatedAt: finite(card.updatedAt, time),
+  };
+  const cardIds = insertAt(column.cardIds, next.id, index ?? column.cardIds.length);
+  return {
+    board: {
+      ...board,
+      columns: replaceColumn(board.columns, { ...column, cardIds }),
+      cards: { ...board.cards, [next.id]: next },
+    },
+    inverse: { type: 'card/delete', cardId: next.id },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function editCard(board, { cardId, changes, at }) {
+  const card = board.cards[cardId];
+  if (!card || !changes) return unchanged(board);
+  /** @type {Partial<Card>} */
+  const before = {};
+  const next = { ...card };
+  if (changes.title !== undefined) {
+    const title = cleanLine(changes.title, LIMITS.cardTitle);
+    if (title && title !== card.title) {
+      before.title = card.title;
+      next.title = title;
+    }
+  }
+  if (changes.notes !== undefined) {
+    const notes = cleanText(changes.notes, LIMITS.notes);
+    if (notes !== card.notes) {
+      before.notes = card.notes;
+      next.notes = notes;
+    }
+  }
+  if (!Object.keys(before).length) return unchanged(board);
+  next.updatedAt = at ?? card.updatedAt;
+  return {
+    board: { ...board, cards: { ...board.cards, [cardId]: next } },
+    inverse: { type: 'card/edit', cardId, changes: before },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function moveCard(board, { cardId, toColumnId, toIndex }) {
+  const from = locate(board, cardId);
+  const target = board.columns.find((c) => c.id === toColumnId);
+  if (!from || !target) return unchanged(board);
+  const source = board.columns[from.columnIndex];
+  const sourceIds = source.cardIds.filter((id) => id !== cardId);
+
+  if (source.id === target.id) {
+    const cardIds = insertAt(sourceIds, cardId, toIndex);
+    if (sameList(cardIds, source.cardIds)) return unchanged(board);
+    return {
+      board: { ...board, columns: replaceColumn(board.columns, { ...source, cardIds }) },
+      inverse: { type: 'card/move', cardId, toColumnId: source.id, toIndex: from.index },
+      changed: true,
+    };
+  }
+
+  const targetIds = insertAt(target.cardIds, cardId, toIndex);
+  const columns = replaceColumn(
+    replaceColumn(board.columns, { ...source, cardIds: sourceIds }),
+    { ...target, cardIds: targetIds },
+  );
+  return {
+    board: { ...board, columns },
+    inverse: { type: 'card/move', cardId, toColumnId: source.id, toIndex: from.index },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function deleteCard(board, { cardId }) {
+  const from = locate(board, cardId);
+  if (!from) return unchanged(board);
+  const column = board.columns[from.columnIndex];
+  const card = board.cards[cardId];
+  const cards = { ...board.cards };
+  delete cards[cardId];
+  return {
+    board: {
+      ...board,
+      columns: replaceColumn(board.columns, { ...column, cardIds: column.cardIds.filter((id) => id !== cardId) }),
+      cards,
+    },
+    inverse: { type: 'card/add', card: { ...card }, columnId: column.id, index: from.index },
+    changed: true,
+  };
+}
+
+/* ---------- Columns ---------- */
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function addColumn(board, { column, index, cards = [] }) {
+  if (!column || typeof column.id !== 'string') return unchanged(board);
+  if (board.columns.length >= LIMITS.columns) return unchanged(board);
+  if (board.columns.some((c) => c.id === column.id)) return unchanged(board);
+  const title = cleanLine(column.title, LIMITS.columnTitle) || 'Untitled';
+  const nextCards = { ...board.cards };
+  /** @type {string[]} */
+  const cardIds = [];
+  for (const card of cards) {
+    if (!card || typeof card.id !== 'string' || nextCards[card.id]) continue;
+    nextCards[card.id] = { ...card };
+    cardIds.push(card.id);
+  }
+  return {
+    board: {
+      ...board,
+      columns: insertAt(board.columns, { id: column.id, title, cardIds }, index ?? board.columns.length),
+      cards: nextCards,
+    },
+    inverse: { type: 'column/delete', columnId: column.id },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function renameColumn(board, { columnId, title }) {
+  const column = board.columns.find((c) => c.id === columnId);
+  const clean = cleanLine(title, LIMITS.columnTitle);
+  if (!column || !clean || clean === column.title) return unchanged(board);
+  return {
+    board: { ...board, columns: replaceColumn(board.columns, { ...column, title: clean }) },
+    inverse: { type: 'column/rename', columnId, title: column.title },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function moveColumn(board, { columnId, toIndex }) {
+  const fromIndex = board.columns.findIndex((c) => c.id === columnId);
+  if (fromIndex < 0) return unchanged(board);
+  const rest = board.columns.filter((c) => c.id !== columnId);
+  const columns = insertAt(rest, board.columns[fromIndex], toIndex);
+  if (columns.every((c, i) => c === board.columns[i])) return unchanged(board);
+  return {
+    board: { ...board, columns },
+    inverse: { type: 'column/move', columnId, toIndex: fromIndex },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function deleteColumn(board, { columnId }) {
+  const index = board.columns.findIndex((c) => c.id === columnId);
+  if (index < 0 || board.columns.length <= 1) return unchanged(board);
+  const column = board.columns[index];
+  const cards = { ...board.cards };
+  const removed = column.cardIds.map((id) => board.cards[id]).filter(Boolean);
+  for (const id of column.cardIds) delete cards[id];
+  return {
+    board: { ...board, columns: board.columns.filter((c) => c.id !== columnId), cards },
+    inverse: {
+      type: 'column/add',
+      column: { id: column.id, title: column.title },
+      index,
+      cards: removed.map((card) => ({ ...card })),
+    },
+    changed: true,
+  };
+}
+
+/* ---------- Board ---------- */
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function renameBoard(board, { title }) {
+  const clean = cleanLine(title, LIMITS.boardTitle);
+  if (!clean || clean === board.title) return unchanged(board);
+  return {
+    board: { ...board, title: clean },
+    inverse: { type: 'board/rename', title: board.title },
+    changed: true,
+  };
+}
+
+/** @param {Board} board @param {Action} action @returns {Result} */
+function replaceBoard(board, action) {
+  if (!action.board || action.board === board) return unchanged(board);
+  return {
+    board: action.board,
+    inverse: { type: 'board/replace', board, reason: 'restore' },
+    changed: true,
+  };
+}
+
+/* ---------- Queries ---------- */
+
+/**
+ * Where a card sits.
+ * @param {Board} board
+ * @param {string} cardId
+ * @returns {{ columnIndex: number, index: number } | null}
+ */
+export function locate(board, cardId) {
+  for (let columnIndex = 0; columnIndex < board.columns.length; columnIndex++) {
+    const index = board.columns[columnIndex].cardIds.indexOf(cardId);
+    if (index >= 0) return { columnIndex, index };
+  }
+  return null;
+}
+
+/** @param {Board} board */
+export function cardCount(board) {
+  return board.columns.reduce((sum, column) => sum + column.cardIds.length, 0);
+}
+
+/**
+ * Case- and accent-insensitive search over a card's title and notes.
+ * @param {Card} card
+ * @param {string} query
+ */
+export function matches(card, query) {
+  const needle = fold(query).trim();
+  if (!needle) return true;
+  const haystack = fold(`${card.title}\n${card.notes}`);
+  return needle.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+/** @param {string} text */
+function fold(text) {
+  return String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/* ---------- Journal wording ---------- */
+
+/**
+ * A short, human description of a change, for the journal and announcements.
+ * @param {Action} action
+ * @param {Board} before
+ * @param {Board} after
+ * @returns {Summary}
+ */
+export function summarize(action, before, after) {
+  const columnTitle = (/** @type {Board} */ board, /** @type {string} */ id) =>
+    (board.columns.find((c) => c.id === id) || { title: '' }).title;
+  const columnOf = (/** @type {Board} */ board, /** @type {string} */ cardId) => {
+    const at = locate(board, cardId);
+    return at ? board.columns[at.columnIndex].title : '';
+  };
+  switch (action.type) {
+    case 'card/add':
+      return { verb: 'Added', subject: after.cards[action.card.id]?.title ?? '', detail: `to ${columnTitle(after, action.columnId)}` };
+    case 'card/edit': {
+      const fields = ['title', 'notes'].filter((key) => action.changes && action.changes[key] !== undefined);
+      return {
+        verb: 'Edited',
+        subject: after.cards[action.cardId]?.title ?? '',
+        detail: fields.length === 2 ? 'title and notes' : fields[0] || '',
+      };
+    }
+    case 'card/move': {
+      const from = columnOf(before, action.cardId);
+      const to = columnOf(after, action.cardId);
+      const title = after.cards[action.cardId]?.title ?? '';
+      if (from === to) {
+        const at = locate(after, action.cardId);
+        return { verb: 'Reordered', subject: title, detail: `${to}, position ${at ? at.index + 1 : ''}` };
+      }
+      return { verb: 'Moved', subject: title, detail: `${from} → ${to}` };
+    }
+    case 'card/delete':
+      return { verb: 'Deleted', subject: before.cards[action.cardId]?.title ?? '', detail: `from ${columnOf(before, action.cardId)}` };
+    case 'column/add': {
+      const count = (action.cards || []).length;
+      return { verb: 'Added column', subject: columnTitle(after, action.column.id), detail: count ? plural(count, 'card') : '' };
+    }
+    case 'column/rename':
+      return { verb: 'Renamed column', subject: columnTitle(after, action.columnId), detail: `was ${columnTitle(before, action.columnId)}` };
+    case 'column/move': {
+      const index = after.columns.findIndex((c) => c.id === action.columnId);
+      return { verb: 'Moved column', subject: columnTitle(after, action.columnId), detail: `to position ${index + 1}` };
+    }
+    case 'column/delete': {
+      const column = before.columns.find((c) => c.id === action.columnId);
+      return { verb: 'Deleted column', subject: column ? column.title : '', detail: plural(column ? column.cardIds.length : 0, 'card') };
+    }
+    case 'board/rename':
+      return { verb: 'Renamed board', subject: after.title, detail: `was ${before.title}` };
+    case 'board/replace':
+      return {
+        verb: action.reason === 'import' ? 'Imported board' : action.reason === 'reset' ? 'Reset board' : 'Restored board',
+        subject: after.title,
+        detail: plural(cardCount(after), 'card'),
+      };
+    default:
+      return { verb: 'Changed', subject: '', detail: '' };
+  }
+}
+
+/** @param {number} n @param {string} word */
+export function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/* ---------- Import and validation ---------- */
+
+/**
+ * Checks and repairs a board from storage or an imported file. Throws an Error
+ * with a message fit to show the visitor when the data is not a board at all.
+ * @param {any} data
+ * @param {number} [now]
+ * @returns {Board}
+ */
+export function validateBoard(data, now = Date.now()) {
+  const source = data && data.format === 'docket' ? data.board : data;
+  if (!source || typeof source !== 'object' || !Array.isArray(source.columns) || !source.cards || typeof source.cards !== 'object') {
+    throw new Error('This file is not a Docket board.');
+  }
+  if (!source.columns.length) throw new Error('This board has no columns.');
+  if (source.columns.length > LIMITS.columns) throw new Error(`Docket boards have at most ${LIMITS.columns} columns.`);
+
+  /** @type {Set<string>} */
+  const seenColumns = new Set();
+  /** @type {Set<string>} */
+  const seenCards = new Set();
+  /** @type {Record<string, Card>} */
+  const cards = {};
+  /** @type {Column[]} */
+  const columns = [];
+
+  for (const raw of source.columns) {
+    if (!raw || !isId(raw.id) || seenColumns.has(raw.id)) continue;
+    seenColumns.add(raw.id);
+    /** @type {string[]} */
+    const cardIds = [];
+    for (const id of Array.isArray(raw.cardIds) ? raw.cardIds : []) {
+      const card = isId(id) && Object.hasOwn(source.cards, id) ? source.cards[id] : null;
+      if (seenCards.has(id) || !card || typeof card !== 'object') continue;
+      const title = cleanLine(card.title, LIMITS.cardTitle);
+      if (!title) continue;
+      if (seenCards.size >= LIMITS.cards) break;
+      seenCards.add(id);
+      cards[id] = {
+        id,
+        title,
+        notes: cleanText(card.notes, LIMITS.notes),
+        createdAt: finite(card.createdAt, now),
+        updatedAt: finite(card.updatedAt, now),
+      };
+      cardIds.push(id);
+    }
+    columns.push({ id: raw.id, title: cleanLine(raw.title, LIMITS.columnTitle) || 'Untitled', cardIds });
+  }
+  if (!columns.length) throw new Error('This board has no usable columns.');
+  return { title: cleanLine(source.title, LIMITS.boardTitle) || 'My board', columns, cards };
+}
+
+/**
+ * The file a board is exported as.
+ * @param {Board} board
+ * @param {number} [now]
+ */
+export function exportBoard(board, now = Date.now()) {
+  return { format: 'docket', version: 1, exportedAt: new Date(now).toISOString(), board };
+}
+
+/* ---------- The first-visit board ---------- */
+
+/**
+ * Sample cards that teach the features. They read as samples on purpose.
+ * @param {() => string} makeId
+ * @param {number} [now]
+ * @returns {Board}
+ */
+export function sampleBoard(makeId, now = Date.now()) {
+  /** @type {Record<string, Card>} */
+  const cards = {};
+  const make = (/** @type {string} */ title, /** @type {string} */ notes) => {
+    const id = makeId();
+    cards[id] = { id, title, notes, createdAt: now, updatedAt: now };
+    return id;
+  };
+  return {
+    title: 'My board',
+    columns: [
+      {
+        id: makeId(),
+        title: 'To do',
+        cardIds: [
+          make('Drag this card to Doing', 'With a keyboard: focus the card, press Space, move it with the arrow keys and press Space again to drop it. On a touchscreen: press and hold, then drag.'),
+          make('Open Docket in a second tab', 'Put the two tabs side by side and move a card in one of them. The other tab follows straight away, without a server.'),
+          make('Go offline and reload', 'Turn off Wi-Fi, or tick Offline in your browser’s developer tools, then reload. Docket keeps working and nothing is lost.'),
+        ],
+      },
+      {
+        id: makeId(),
+        title: 'Doing',
+        cardIds: [
+          make('Open Under the hood', 'It shows what is saved on this device, what is cached for offline use, how many tabs are open, and a journal of every change.'),
+        ],
+      },
+      {
+        id: makeId(),
+        title: 'Done',
+        cardIds: [
+          make('Every change is saved as you make it', 'Undo with Ctrl+Z (⌘Z on a Mac) and redo with Ctrl+Shift+Z (⌘⇧Z).'),
+          make('These cards are samples', 'Edit or delete them, or reset the board from Under the hood.'),
+        ],
+      },
+    ],
+    cards,
+  };
+}
+
+/* ---------- Helpers ---------- */
+
+/**
+ * Ids become element ids and attribute values, so only plain ones are allowed.
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+export function isId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+}
+
+/**
+ * @template T
+ * @param {readonly T[]} list
+ * @param {T} item
+ * @param {number} index
+ * @returns {T[]}
+ */
+function insertAt(list, item, index) {
+  const at = Math.max(0, Math.min(list.length, Number.isFinite(index) ? Math.trunc(index) : list.length));
+  return [...list.slice(0, at), item, ...list.slice(at)];
+}
+
+/** @param {Column[]} columns @param {Column} column */
+function replaceColumn(columns, column) {
+  return columns.map((c) => (c.id === column.id ? column : c));
+}
+
+/** @param {string[]} a @param {string[]} b */
+function sameList(a, b) {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/** @param {unknown} value @param {number} max */
+export function cleanLine(value, max) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return Array.from(text).slice(0, max).join('').trim();
+}
+
+/** @param {unknown} value @param {number} max */
+export function cleanText(value, max) {
+  const text = String(value ?? '').replace(/\r\n?/g, '\n').trim();
+  return Array.from(text).slice(0, max).join('').trim();
+}
+
+/** @param {unknown} value @param {number} fallback */
+function finite(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
