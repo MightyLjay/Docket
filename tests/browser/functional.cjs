@@ -1,6 +1,7 @@
 // Functional checks for Docket in Chromium: adding, editing, moving and deleting
 // cards, undo and redo, search, two tabs in sync, the panel, export and import,
-// and working offline. Run through run.js, or: node functional.cjs <url> <outdir>
+// working offline, blocked storage and a sandboxed frame. Run through run.js,
+// or: node functional.cjs <url> <outdir>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [,, url, out] = process.argv;
@@ -381,6 +382,63 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     check('a change made offline survives a reload', (await titlesIn(a, 'Backlog')).includes('Saved with no connection'));
     await a.screenshot({ path: `${out}/offline.png` });
     await context.setOffline(false);
+  });
+
+  await step('blocked storage', async () => {
+    // A browser that refuses IndexedDB, as some private modes do.
+    const blocked = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await blocked.addInitScript(() => {
+      IDBFactory.prototype.open = function open() {
+        throw new DOMException('The user denied permission to access the database.', 'SecurityError');
+      };
+    });
+    const b = await blocked.newPage();
+    watch(b, 'blocked');
+    await b.goto(url, { waitUntil: 'load' });
+    await b.waitForSelector('.card');
+    await settle(b, 400);
+    check('blocked storage: the sample board still opens', (await b.locator('.card').count()) === 6);
+    check('blocked storage: the band says Not saved', (await said(b, '#status-saved-text')) === 'Not saved', await said(b, '#status-saved-text'));
+    const warning = (await b.locator('.toast__text').count()) ? await b.locator('.toast__text').textContent() : '';
+    check('blocked storage: a toast warns that changes will be lost', warning.startsWith('This browser blocked storage'), warning);
+    await b.click('#new-card');
+    await b.keyboard.type('Kept in memory');
+    await b.keyboard.press('Enter');
+    await b.keyboard.press('Escape');
+    await settle(b, 300);
+    check('blocked storage: cards can still be added in this tab', (await titlesIn(b, 'To do')).includes('Kept in memory'));
+    await blocked.close();
+  });
+
+  await step('sandboxed frame', async () => {
+    // Embedded with sandbox="allow-scripts": no service worker and no storage.
+    const embed = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    // A frame like that has no origin, so its module scripts and fonts need the
+    // Access-Control-Allow-Origin header, which GitHub Pages sends.
+    // The host page comes from the same server, so the frame is a secure context
+    // that has service workers but refuses them.
+    const host = `${url}embed-test`;
+    await embed.route(`${url}**`, async (route) => {
+      if (route.request().url() === host) {
+        await route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Embed</title><iframe sandbox="allow-scripts" src="${url}" style="width:1200px;height:760px;border:0"></iframe>` });
+        return;
+      }
+      const response = await route.fetch();
+      await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });
+    });
+    const s = await embed.newPage();
+    watch(s, 'sandbox');
+    await s.goto(host);
+    const frame = await (await s.waitForSelector('iframe')).contentFrame();
+    await frame.waitForSelector('.card');
+    await settle(s, 400);
+    check('sandboxed frame: the sample board opens', (await frame.locator('.card').count()) === 6);
+    check('sandboxed frame: the band says Not saved', (await frame.locator('#status-saved-text').textContent()) === 'Not saved');
+    await frame.click('#hood-toggle');
+    await settle(s, 400);
+    const worker = await frame.locator('[data-fact="worker"]').textContent();
+    check('sandboxed frame: the panel says why it cannot work offline', worker.startsWith('Could not start:'), worker);
+    await embed.close();
   });
 
   console.log(results.join('\n'));

@@ -104,7 +104,7 @@ npm run test:browser
 
 `tests/browser/run.js` starts Docket on a free port and runs three suites in Chromium, each from a fresh browser profile:
 
-- `functional.cjs`: 97 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, and going offline then reloading.
+- `functional.cjs`: 104 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
 - `touch.cjs`: 9 checks on a phone-sized screen with real touch events: a swipe scrolls rather than drags, press and hold drags across columns, a tap edits, and the column switcher follows.
 - `a11y.cjs`: axe-core in light and dark, at 1280 and 375 px wide, on the board and with the editor, a column menu, the panel and a message open: 20 states in all.
 

@@ -73,6 +73,9 @@ const state = {
   renamingTitle: false,
 };
 
+/** The open toast's hide timer. Declared up here because start-up can show a toast. @type {number} */
+let toastTimer = 0;
+
 setFlap(els.wordmark, 'DOCKET', { animate: true, fromBlank: true, stagger: 45, minSteps: 6 });
 
 const storage = await openStorage({
@@ -652,9 +655,6 @@ function speak(message) {
   els.polite.textContent = '';
   requestAnimationFrame(() => { els.polite.textContent = message; });
 }
-
-/** @type {number} */
-let toastTimer = 0;
 
 /**
  * A toast whose Undo reverses the change just made, and only that change: if

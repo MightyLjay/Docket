@@ -16,16 +16,28 @@ export const CACHE_PREFIX = 'docket-';
  */
 export function registerWorker({ onChange, onUpdateReady }) {
   /** @type {WorkerState} */
-  const state = {
-    supported: 'serviceWorker' in navigator,
-    status: 'serviceWorker' in navigator ? 'installing' : 'unsupported',
-    controlled: Boolean(navigator.serviceWorker?.controller),
-    error: '',
-  };
-  if (!state.supported) return { state };
+  const state = { supported: false, status: 'unsupported', controlled: false, error: '' };
+  if (!('serviceWorker' in navigator)) return { state };
+  state.supported = true;
+
+  /** @type {ServiceWorkerContainer} */
+  let container;
+  try {
+    // A sandboxed frame without allow-same-origin throws on this read.
+    container = navigator.serviceWorker;
+  } catch (error) {
+    state.status = 'failed';
+    state.error = error instanceof Error ? error.message : String(error);
+    return { state };
+  }
+  if (!container) {
+    state.supported = false;
+    return { state };
+  }
+  state.status = 'installing';
+  state.controlled = Boolean(container.controller);
 
   let reloading = false;
-  const container = navigator.serviceWorker;
 
   /** @param {ServiceWorker} worker */
   const offerUpdate = (worker) => onUpdateReady(() => {
