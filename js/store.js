@@ -41,6 +41,7 @@ export function apply(board, action) {
     case 'column/delete': return deleteColumn(board, action);
     case 'board/rename': return renameBoard(board, action);
     case 'board/replace': return replaceBoard(board, action);
+    case 'batch': return batch(board, action);
     default: return unchanged(board);
   }
 }
@@ -255,6 +256,94 @@ function replaceBoard(board, action) {
   };
 }
 
+/**
+ * Several changes saved, journalled and undone as one: the assistant's new
+ * cards, for example. Steps that change nothing are dropped.
+ * @param {Board} board @param {Action} action @returns {Result}
+ */
+function batch(board, { actions, at, label }) {
+  if (!Array.isArray(actions)) return unchanged(board);
+  let next = board;
+  /** @type {Action[]} */
+  const inverses = [];
+  for (const step of actions) {
+    if (!step || step.type === 'batch') continue;
+    const result = apply(next, { ...step, at: step.at ?? at });
+    if (!result.changed || !result.inverse) continue;
+    next = result.board;
+    inverses.unshift(result.inverse);
+  }
+  if (!inverses.length) return unchanged(board);
+  return {
+    board: next,
+    inverse: { type: 'batch', actions: inverses, label: label ? `Undo: ${label}` : undefined, undoes: true },
+    changed: true,
+  };
+}
+
+/**
+ * The steps that turn one board into another. Saving a whole-board change
+ * (import, reset, restoring a past version) as these steps, not as a single
+ * replacement, lets it merge with changes made meanwhile on another device:
+ * a card added there survives an import here unless the import removed it.
+ * Returns null when the steps cannot reproduce the target exactly.
+ * @param {Board} before
+ * @param {Board} after
+ * @returns {Action[] | null}
+ */
+export function replaceSteps(before, after) {
+  /** @type {Action[]} */
+  const steps = [];
+  const had = new Set(before.columns.map((c) => c.id));
+  const keeps = new Set(after.columns.map((c) => c.id));
+  const placed = new Set(after.columns.flatMap((c) => c.cardIds));
+  for (const column of after.columns) {
+    if (!had.has(column.id)) steps.push({ type: 'column/add', column: { id: column.id, title: column.title } });
+  }
+  for (const id of Object.keys(before.cards)) {
+    if (!placed.has(id) || !after.cards[id]) steps.push({ type: 'card/delete', cardId: id });
+  }
+  for (const column of after.columns) {
+    column.cardIds.forEach((id, index) => {
+      const card = after.cards[id];
+      if (!card) return;
+      if (before.cards[id]) steps.push({ type: 'card/move', cardId: id, toColumnId: column.id, toIndex: index });
+      else steps.push({ type: 'card/add', card: { ...card }, columnId: column.id, index });
+    });
+  }
+  for (const column of before.columns) {
+    if (!keeps.has(column.id)) steps.push({ type: 'column/delete', columnId: column.id });
+  }
+  after.columns.forEach((column, index) => {
+    steps.push({ type: 'column/rename', columnId: column.id, title: column.title });
+    steps.push({ type: 'column/move', columnId: column.id, toIndex: index });
+  });
+  for (const id of placed) {
+    const was = before.cards[id];
+    const now = after.cards[id];
+    if (was && now && (was.title !== now.title || was.notes !== now.notes)) {
+      steps.push({ type: 'card/edit', cardId: id, changes: { title: now.title, notes: now.notes } });
+    }
+  }
+  steps.push({ type: 'board/rename', title: after.title });
+
+  const result = apply(before, { type: 'batch', actions: steps });
+  return sameShape(result.board, after) ? steps : null;
+}
+
+/** @param {Board} a @param {Board} b */
+function sameShape(a, b) {
+  if (a.title !== b.title || a.columns.length !== b.columns.length) return false;
+  for (let i = 0; i < a.columns.length; i++) {
+    const x = a.columns[i];
+    const y = b.columns[i];
+    if (x.id !== y.id || x.title !== y.title || !sameList(x.cardIds, y.cardIds)) return false;
+  }
+  const ids = Object.keys(b.cards);
+  if (Object.keys(a.cards).length !== ids.length) return false;
+  return ids.every((id) => a.cards[id] && a.cards[id].title === b.cards[id].title && a.cards[id].notes === b.cards[id].notes);
+}
+
 /* ---------- Queries ---------- */
 
 /**
@@ -348,9 +437,28 @@ export function summarize(action, before, after) {
     }
     case 'board/rename':
       return { verb: 'Renamed board', subject: after.title, detail: `was ${before.title}` };
+    case 'batch': {
+      if (action.reason) return summarize({ ...action, type: 'board/replace' }, before, after);
+      const steps = (action.actions || []).filter(Boolean);
+      const count = (/** @type {string} */ type) => steps.filter((/** @type {Action} */ step) => step.type === type).length;
+      if (steps.length && count('card/add') === steps.length) {
+        const columns = new Set(steps.map((/** @type {Action} */ step) => step.columnId));
+        const detail = columns.size === 1 ? `to ${columnTitle(after, steps[0].columnId)}` : `to ${plural(columns.size, 'column')}`;
+        return { verb: 'Added', subject: plural(steps.length, 'card'), detail };
+      }
+      if (steps.length && count('card/delete') === steps.length) {
+        return { verb: 'Removed', subject: plural(steps.length, 'card'), detail: '' };
+      }
+      return { verb: 'Made', subject: plural(steps.length, 'change'), detail: action.label || '' };
+    }
     case 'board/replace':
       return {
-        verb: action.reason === 'import' ? 'Imported board' : action.reason === 'reset' ? 'Reset board' : 'Restored board',
+        verb: action.reason === 'import' ? 'Imported board'
+          : action.reason === 'reset' ? 'Reset board'
+          : action.reason === 'shared' ? 'Opened shared board'
+          : action.reason === 'history' ? 'Went back to an earlier version'
+          : action.reason === 'genesis' ? 'Started board'
+          : 'Restored board',
         subject: after.title,
         detail: plural(cardCount(after), 'card'),
       };
@@ -427,6 +535,16 @@ export function exportBoard(board, now = Date.now()) {
 }
 
 /* ---------- The first-visit board ---------- */
+
+/**
+ * Ids for the sample board that are the same on every device, so two fresh
+ * devices start from the same history and can sync without a conflict.
+ * @returns {() => string}
+ */
+export function sampleIds() {
+  let n = 0;
+  return () => `sample-${++n}`;
+}
 
 /**
  * Sample cards that teach the features. They read as samples on purpose.

@@ -5,7 +5,7 @@
    the new set in the background, and the page offers a reload once it is
    ready. Old caches are removed when the new version takes over. */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `docket-${VERSION}`;
 const FILES = [
   './',
@@ -21,6 +21,16 @@ const FILES = [
   './js/flap.js',
   './js/hood.js',
   './js/offline.js',
+  './js/history.js',
+  './js/travel.js',
+  './js/insights-view.js',
+  './js/panel.js',
+  './js/dialog.js',
+  './js/devices.js',
+  './js/qr.js',
+  './js/share.js',
+  './js/ai.js',
+  './js/assistant.js',
   './fonts/barlow-condensed-600-latin.woff2',
   './fonts/barlow-condensed-600-latin-ext.woff2',
   './icons/icon.svg',

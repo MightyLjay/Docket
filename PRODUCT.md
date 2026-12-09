@@ -27,6 +27,8 @@ Success means a visitor can create, edit and move cards by mouse, touch or keybo
 
 Most kanban demos are a to-do list with drag and drop. Docket shows its own workings live: what is stored, what is cached, which tabs are listening, and a journal of every change. A reviewer can check the offline and sync behaviour instead of taking a README's word for it. (inferred)
 
+Because the board is an operation log, Docket can do without a server what other boards need one for: rewind through history, merge two devices' changes, and measure flow. Its assistant runs on the device by default.
+
 ## Operating Context
 
 - Opened from the portfolio, where it is project No. 1, and from the repository's README.
@@ -36,11 +38,13 @@ Most kanban demos are a to-do list with drag and drop. Docket shows its own work
 ## Capabilities and Constraints
 
 - One board with columns and cards. A card has a title and notes. Multiple boards, due dates, labels, assignees and attachments are out of scope for the first version. (inferred)
-- Data lives only in the visitor's browser, in IndexedDB. There is no server, no account and no sync between devices; exporting and importing a JSON file is how a board moves. Nothing may suggest otherwise.
+- Data lives only in the visitor's browser, in IndexedDB. There is no server and no account. Devices sync directly with each other (a WebRTC link on the same network, or a sync file), and a board can also move as a JSON file, an encrypted file or a share link. Nothing may suggest that a server holds the board.
+- Every change is kept in an operation log, so the board can be rewound, restored to any earlier version, merged between devices and measured (flow insights).
+- An optional assistant drafts cards, suggests steps and answers questions about the board. It runs on the browser's built-in model where there is one. With the visitor's own Claude API key it can use Claude instead, which sends card text to Anthropic; the interface says so whenever that mode is on.
 - Works offline after the first visit through a service worker, and can be installed as an app where the browser allows.
 - Keeps open tabs in the same browser in sync.
 - Undo and redo for every change.
-- No third-party requests: no hosted font services, analytics or CDNs. The one typeface, Barlow Condensed, is self-hosted with the app.
+- No third-party requests: no hosted font services, analytics or CDNs. The one typeface, Barlow Condensed, is self-hosted with the app. The only exception is the Claude API, and only after the visitor adds their own key.
 
 ## Brand Commitments
 
@@ -56,6 +60,7 @@ None. There are no users, metrics or testimonials. The sample board's cards are 
 2. Show the engine: the internals are visible on request and never in the way.
 3. Every interaction works by keyboard, pointer and touch, and is announced to screen readers.
 4. Nothing is needed from the network after the first visit, and no account is ever needed.
+5. AI suggests and the person decides: nothing the assistant writes reaches the board until it is reviewed, and it is undoable like any other change.
 
 ## Accessibility & Inclusion
 

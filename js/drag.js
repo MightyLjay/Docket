@@ -25,12 +25,13 @@ const GLIDE = { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
  *   root: HTMLElement,
  *   view: ReturnType<typeof import('./view.js').createView>,
  *   getBoard: () => Board,
+ *   canDrag?: () => boolean,
  *   announce: (message: string) => void,
  *   onMove: (cardId: string, columnId: string, index: number) => void,
  *   onDragEnd: () => void,
  * }} options
  */
-export function createDrag({ root, view, getBoard, announce, onMove, onDragEnd }) {
+export function createDrag({ root, view, getBoard, canDrag = () => true, announce, onMove, onDragEnd }) {
   /** @type {null | { cardId: string, li: HTMLLIElement, originColumn: string, originIndex: number }} */
   let lifted = null;
   /** @type {any} */
@@ -42,7 +43,7 @@ export function createDrag({ root, view, getBoard, announce, onMove, onDragEnd }
   /** @param {string} cardId */
   function lift(cardId) {
     const li = view.card(cardId);
-    if (!li || lifted || pointer) return;
+    if (!li || lifted || pointer || !canDrag()) return;
     const columnId = view.columnOf(cardId);
     lifted = { cardId, li, originColumn: columnId, originIndex: indexIn(li) };
     li.classList.add('is-lifted');
@@ -142,7 +143,7 @@ export function createDrag({ root, view, getBoard, announce, onMove, onDragEnd }
 
   root.addEventListener('pointerdown', (event) => {
     const body = /** @type {HTMLElement} */ (event.target).closest('.card__body');
-    if (!(body instanceof HTMLElement) || lifted || pointer) return;
+    if (!(body instanceof HTMLElement) || lifted || pointer || !canDrag()) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const li = /** @type {HTMLLIElement} */ (body.closest('.card'));
     const cardId = li.dataset.id || '';

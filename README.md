@@ -2,7 +2,14 @@
 
 A kanban board that works with no connection and no account, styled like a station departures board. Every change is saved in your browser as you make it, open tabs stay in step with each other, and an Under the hood panel shows what is stored, what is cached, how many tabs are open and a journal of every change.
 
-Docket was built as project No. 1 of a front-end portfolio. It is plain HTML, CSS and JavaScript modules, with no framework, no build step and no runtime dependencies. The HTML, CSS and JavaScript come to under 45 KB gzipped. Everything the service worker caches, fonts and icons included, is 19 files and 219 KB.
+Every change is also kept as an operation in a log, and the board is whatever that log adds up to. That one idea gives Docket four things most boards need a server for:
+
+- **Time travel.** Drag a slider back through every change the board has had, watch it rewind, and restore any earlier version.
+- **Device sync with no server.** Two devices link directly (WebRTC, started from a QR code) or swap a sync file, and their histories merge. Changes made on both sides while apart are all kept.
+- **Flow insights.** How long cards take to finish, where they wait, what finished each day and what has been waiting longest, all worked out in the browser from the log.
+- **An assistant.** It turns notes into draft cards, breaks a card into steps and answers questions about the board. It runs on the model built into the browser where there is one, or on Claude with your own API key.
+
+Docket was built as project No. 1 of a front-end portfolio. It is plain HTML, CSS and JavaScript modules, with no framework, no build step and no runtime dependencies. The HTML, CSS and JavaScript come to 82 KB gzipped. Everything the service worker caches, fonts and icons included, is 30 files and about 390 KB.
 
 ## Try it
 
@@ -23,6 +30,8 @@ The sample cards are a short tour:
 3. Open Docket in a second tab, put the tabs side by side and move a card in one. The other tab follows and its column counts flip.
 4. Open Under the hood and find that move in the journal, marked with the tab that made it.
 5. Go offline (turn off Wi-Fi, or tick Offline in your browser's developer tools) and reload. The board loads and keeps saving.
+6. Press H and drag the slider back. The board rewinds one change at a time.
+7. Open Under the hood on a laptop, choose Link a device and scan the code with a phone on the same Wi-Fi. Move a card on either one.
 
 ## What it does
 
@@ -34,12 +43,20 @@ The sample cards are a short tour:
 - **Offline and installable.** After the first visit everything comes from the service worker's cache, and the browser can install Docket as an app where it supports that.
 - **Tabs in step.** A change in one tab appears in every other open tab of the same browser, and the band shows how many are open.
 - **Light and dark themes** that follow the system setting.
+- **History.** The History panel (H) opens a time bar: a slider over every change, with Play, and Restore this version, which is itself one undoable change. The same panel shows flow insights: cards finished in the last 14 days, the typical time to finish, a chart of what finished each day, how many cards sat in each column over time, the average time a card spends in each column, and the cards waiting longest. Each chart has a table view.
+- **Link a device.** One device shows a QR code; the other scans it (or opens the link, or pastes the code) and shows a reply code; the first scans that, and the two are linked. From then on each change goes straight to the other device. There is no server in between, and no STUN or TURN server either, so it works between devices on the same network. Away from it, Save a sync file on one device and Merge it on the other.
+- **Merging.** Both devices keep every change. Two people moving the same card end with it where the later move put it; a card one deleted while the other edited stays deleted. Two boards that never shared a history cannot be merged, so Docket asks before replacing one with the other, and offers Undo.
+- **Share a board as a link.** The whole board is compressed into the link's `#` fragment, which browsers do not send to servers. Opening it asks before replacing anything.
+- **Protected export.** Tick "Protect with a passphrase" and the exported file is encrypted (AES-GCM, with a key derived by PBKDF2 at 310,000 rounds). Import asks for the passphrase.
+- **Save to a file.** In browsers with the File System Access API (Chrome and Edge on a computer), pick a file once and Docket writes the board to it after every change.
+- **Assistant.** Draft cards from pasted notes (you tick the ones to keep, and one Undo removes them all), suggest steps for a card as a checklist in its notes, and ask about the board ("What looks stuck?"). See [The assistant and your data](#the-assistant-and-your-data).
 
 ### Keyboard
 
 | Key | Does |
 |---|---|
 | N | New card |
+| H | History: step back through time |
 | / | Search |
 | Enter | Edit the focused card |
 | Space | Pick up a card, then drop it |
@@ -62,6 +79,15 @@ The sample cards are a short tour:
 | `js/flap.js` | The split-flap counters: each tile steps through the characters in between, 40 ms a step. |
 | `js/hood.js` | The Under the hood panel. |
 | `js/offline.js` | Registers the service worker, offers updates and reads storage and cache figures. |
+| `js/history.js` | The operation log: replaying it into a board, merging two logs, the timeline for time travel and the figures for flow insights. |
+| `js/travel.js` | The time bar. |
+| `js/insights-view.js` | Draws the insights: figures, two SVG charts with tooltips and table views, the time-in-column bars and the waiting list. |
+| `js/devices.js` | Linking devices: the WebRTC connection, the codes that start it (compressed to fit a QR code) and the linking dialog. |
+| `js/qr.js` | A small QR code encoder that draws SVG. |
+| `js/share.js` | Share links, passphrase encryption and saving to a file. |
+| `js/ai.js` | The assistant's two engines (the browser's built-in model and the Claude API) and the board summary they read. |
+| `js/assistant.js` | The Assistant panel. |
+| `js/dialog.js`, `js/panel.js` | The shared dialog and side panel behaviour. |
 | `js/main.js` | Connects the rest: actions, the undo stack, messages, shortcuts and the status line. |
 | `sw.js` | The service worker: caches the app on install, serves from the cache first and, with no connection, answers any page request with the cached board. |
 
@@ -72,11 +98,28 @@ What happens when you move a card:
 3. The tab posts the new revision on the `docket` BroadcastChannel and keeps the action's inverse for undo.
 4. Every other tab that has an older revision reloads the board from IndexedDB and redraws it. Cards glide to their new places and the counts flip, so a change from another tab looks the same as your own.
 
+### The operation log
+
+Each saved change is also stored as an operation: the action, the device that made it and a Lamport clock (one more than the highest clock that device has seen). Sorting every operation by clock, then device, gives one order that every device agrees on, and replaying them in that order from an empty board gives the board. Store actions are pure and treat a step that no longer fits (moving a card that was deleted) as doing nothing, so any two devices that hold the same set of operations show the same board, whatever order the operations arrived in. Merging is taking the union of two sets.
+
+A whole-board change (import, reset, a shared board, restoring an earlier version) is saved as the individual steps that make it, so it merges with changes made meanwhile elsewhere rather than overwriting them.
+
+Every history starts with the same first operation, the sample board, so two devices that have never met can still merge. A board imported from a file joins its history as ordinary steps.
+
 ### Updating the offline copy
 
 The service worker caches the files listed in `FILES` in `sw.js`, in a cache named after `VERSION`. When you change any of them, bump `VERSION` (for example to `'v2'`). Visitors then get the new files in the background and Docket offers a Reload button; the new version takes over only when they choose it. While developing, tick "Update on reload" in your browser's developer tools (Application, then Service workers) instead of bumping the version each time.
 
 `npm test` fails if a file the app loads is missing from `FILES`, or if `FILES` names a file that does not exist.
+
+## The assistant and your data
+
+The assistant picks its engine in this order:
+
+1. **On this device.** Where the browser has a built-in language model (Chrome's Prompt API), Docket uses it. Nothing leaves the device. The browser may download the model the first time.
+2. **Claude, with your key.** Paste a Claude API key in the Assistant panel to use Claude where there is no built-in model, or to choose it over one. Your request, including the text of your cards, then goes from your browser to Anthropic's API (`api.anthropic.com`), and the panel says so. The key is kept in this browser's local storage only: it is never exported, shared, synced or written into a share link, and Forget the key removes it. Use a key with a spending limit, since anyone with access to this browser profile can read it.
+
+With neither, the assistant's tasks stay hidden and the panel explains how to turn one on. Everything the assistant drafts is shown for review before it touches the board, and card text is passed to the model as data with an instruction not to follow anything written inside it.
 
 ## Accessibility
 
@@ -86,7 +129,8 @@ Docket aims for WCAG 2.2 AA.
 - Moves, undo, redo and deletions are announced through live regions. The split-flap tiles are hidden from screen readers, which get the plain value instead.
 - Controls are at least 40 px high, and 44 px for the add rows and the phone column tabs.
 - Reduced-motion settings are respected: flips and glides land at once. High-contrast (forced colours) mode keeps tiles, cards and the lifted card visible.
-- axe-core finds no violations in any of the 20 states it checks (see Tests).
+- The time bar's slider announces each step ("Step 4 of 12. Dec 9, 10:12. Moved “Plan” to Doing."), charts have table views and figures in text, and the link dialog works without a camera by copying and pasting codes.
+- axe-core finds no violations in any of the 36 states it checks (see Tests).
 
 ## Tests
 
@@ -94,7 +138,7 @@ Docket aims for WCAG 2.2 AA.
 npm test
 ```
 
-23 unit tests with Node's built-in test runner, no install needed. They cover every store action and its inverse (including a seeded run of random changes that must undo back to the start), import validation, search, the journal's wording, and the service worker's file list.
+33 unit tests with Node's built-in test runner, no install needed. They cover every store action and its inverse (including a seeded run of random changes that must undo back to the start), import validation, search, the journal's wording, the service worker's file list, and the operation log: replay, merging (two devices making random changes in random orders must end on the same board), the timeline and the insights.
 
 ```bash
 npm install
@@ -102,13 +146,14 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-`tests/browser/run.js` starts Docket on a free port and runs three suites in Chromium, each from a fresh browser profile:
+`tests/browser/run.js` starts Docket on a free port and runs four suites in Chromium, each from a fresh browser profile:
 
 - `functional.cjs`: 104 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
 - `touch.cjs`: 9 checks on a phone-sized screen with real touch events: a swipe scrolls rather than drags, press and hold drags across columns, a tap edits, and the column switcher follows.
-- `a11y.cjs`: axe-core in light and dark, at 1280 and 375 px wide, on the board and with the editor, a column menu, the panel and a message open: 20 states in all.
+- `features.cjs`: 70 checks on time travel, insights, merging by sync file (both directions, and twice), linking two browsers over a real WebRTC connection, refusing to merge unrelated boards, share links, protected export, saving to a file, and the assistant on both engines (with a stand-in for the built-in model and for the Claude API, so no real request is made).
+- `a11y.cjs`: axe-core in light and dark, at 1280 and 375 px wide, on the board and with the editor, a column menu, each panel, the link dialog, the time bar and a message open: 36 states in all.
 
-The functional and touch suites also fail on any console error or warning. Screenshots and exported files from the run are kept in a temporary folder, printed at the end.
+The functional, touch and feature suites also fail on any console error or warning. Screenshots and exported files from the run are kept in a temporary folder, printed at the end.
 
 ## Design
 

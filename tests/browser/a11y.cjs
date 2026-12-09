@@ -1,5 +1,6 @@
 // axe-core audit of Docket in light and dark, at desktop and phone sizes, with
-// the card editor, a column menu, the panel and a toast open in turn.
+// the card editor, a column menu, each panel, the time bar, the link dialog
+// and a toast open in turn.
 // Run through run.js, or: node a11y.cjs <url>
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -37,7 +38,28 @@ async function audit(page, label) {
       await page.click('#hood-toggle');
       await page.waitForTimeout(600);
       await audit(page, `${scheme} ${w} panel open`);
-      await page.click('#hood [data-action="close"]');
+      await page.click('#hood [data-action="link"]');
+      await page.waitForSelector('#dialog[open]');
+      await page.waitForTimeout(300);
+      await audit(page, `${scheme} ${w} link dialog open`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      if (await page.locator('#hood').isVisible()) await page.click('#hood [data-action="close"]');
+      await page.click('#history-toggle');
+      await page.waitForSelector('#history .stat');
+      await page.waitForTimeout(600);
+      await audit(page, `${scheme} ${w} history open`);
+      await page.click('#history [data-action="travel"]');
+      await page.waitForSelector('#travel:not([hidden])');
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForTimeout(300);
+      await audit(page, `${scheme} ${w} time bar open`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      await page.click('#assistant-toggle');
+      await page.waitForTimeout(600);
+      await audit(page, `${scheme} ${w} assistant open`);
+      await page.click('#assistant [data-action="close"]');
       await page.locator('.card__body').first().focus();
       await page.keyboard.press('Delete');
       await page.waitForTimeout(300);

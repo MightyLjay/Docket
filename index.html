@@ -34,6 +34,16 @@
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14"/></symbol>
   <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 18.5 6v5.5c0 4-2.7 7.2-6.5 8.9-3.8-1.7-6.5-4.9-6.5-8.9V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/><path d="M12 8v4.5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z"/><path d="M18.5 15.5c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5Z"/></symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24"><path d="M3.5 16.5V6.5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v2"/><path d="M2 19h11"/><rect x="15.5" y="10.5" width="6" height="9.5" rx="1"/><path d="M18 17.5h1"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M9.5 14.5 14.5 9.5"/><path d="M11 6.5l1.8-1.8a3.9 3.9 0 0 1 5.5 5.5L16.5 12M13 17.5l-1.8 1.8a3.9 3.9 0 0 1-5.5-5.5L7.5 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="1.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5Z"/><path d="M13.5 3.5v5h5M9 13h6M9 16.5h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.5l1.5-2h5l1.5 2h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="12.5" r="3.5"/></symbol>
 </svg>
 
 <a class="skip" href="#board">Skip to the board</a>
@@ -55,7 +65,9 @@
     </div>
     <button type="button" class="tool" id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span class="sr-only">Undo</span></button>
     <button type="button" class="tool" id="redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg><span class="sr-only">Redo</span></button>
-    <button type="button" class="tool tool--label" id="hood-toggle" aria-expanded="false" aria-controls="hood"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg><span class="tool__label">Under the hood</span></button>
+    <button type="button" class="tool tool--label" id="history-toggle" title="History (H)" aria-expanded="false" aria-controls="history" aria-keyshortcuts="H"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="tool__label">History</span></button>
+    <button type="button" class="tool tool--label" id="assistant-toggle" title="Assistant" aria-expanded="false" aria-controls="assistant"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span class="tool__label">Assistant</span></button>
+    <button type="button" class="tool tool--label" id="hood-toggle" title="Under the hood" aria-expanded="false" aria-controls="hood"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg><span class="tool__label">Under the hood</span></button>
     <button type="button" class="button button--primary" id="new-card" aria-keyshortcuts="N"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="button__label">New card</span></button>
   </div>
 </header>
@@ -106,6 +118,21 @@
     </section>
 
     <section class="hood__section">
+      <h3 id="hood-devices" tabindex="-1">Sync devices</h3>
+      <p class="hood__note">Link two devices directly, with no server, or carry a sync file between them. Changes made on both while apart are merged, not overwritten.</p>
+      <dl class="facts">
+        <div class="facts__row"><dt>This device</dt><dd data-fact="device"></dd></div>
+        <div class="facts__row"><dt>History</dt><dd data-fact="ops"></dd></div>
+        <div class="facts__row"><dt>Linked</dt><dd data-fact="link"></dd></div>
+      </dl>
+      <div class="hood__actions">
+        <button type="button" class="button button--quiet" data-action="link"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg>Link a device</button>
+        <button type="button" class="button button--quiet" data-action="sync-save"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save sync file</button>
+        <label class="button button--quiet file-button"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Merge a sync file<input type="file" class="sr-only" data-file="sync" accept="application/json,.json"></label>
+      </div>
+    </section>
+
+    <section class="hood__section">
       <h3 id="hood-journal" tabindex="-1">Journal</h3>
       <p class="hood__note" data-fact="journal-size"></p>
       <div class="journal-wrap" tabindex="0" role="region" aria-labelledby="hood-journal">
@@ -120,10 +147,20 @@
     <section class="hood__section">
       <h3 id="hood-data" tabindex="-1">Your data</h3>
       <p class="hood__note">Export the board as a JSON file to keep a copy or move it to another browser. Import and reset can both be undone.</p>
+      <label class="check"><input type="checkbox" data-option="encrypt"> <svg class="icon icon--small" aria-hidden="true"><use href="#i-lock"/></svg>Protect exports with a passphrase</label>
       <div class="hood__actions">
         <button type="button" class="button button--quiet" data-action="export"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export</button>
-        <label class="button button--quiet file-button"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import<input type="file" class="sr-only" accept="application/json,.json"></label>
+        <label class="button button--quiet file-button"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import<input type="file" class="sr-only" data-file="import" accept="application/json,.json"></label>
+        <button type="button" class="button button--quiet" data-action="share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Copy a share link</button>
         <button type="button" class="button button--quiet" data-action="reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset to the samples</button>
+      </div>
+      <div class="hood__file" data-file-save hidden>
+        <p class="hood__note" data-fact="file"></p>
+        <div class="hood__actions">
+          <button type="button" class="button button--quiet" data-action="file-pick"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Keep a copy in a file</button>
+          <button type="button" class="button button--quiet" data-action="file-resume" hidden>Resume saving</button>
+          <button type="button" class="link-button" data-action="file-stop" hidden>Stop saving to the file</button>
+        </div>
       </div>
     </section>
 
@@ -139,11 +176,105 @@
         <div class="keys__row"><dt><kbd>Delete</kbd></dt><dd>Delete the focused card</dd></div>
         <div class="keys__row"><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo (<kbd>Cmd</kbd> <kbd>Z</kbd> on a Mac)</dd></div>
         <div class="keys__row"><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd></div>
+        <div class="keys__row"><dt><kbd>H</kbd></dt><dd>Step back through time</dd></div>
         <div class="keys__row"><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
       </dl>
     </section>
   </aside>
+
+  <aside class="hood" id="history" aria-labelledby="history-title" hidden>
+    <div class="hood__head">
+      <h2 class="hood__title" id="history-title" tabindex="-1">History</h2>
+      <button type="button" class="tool" data-action="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="sr-only">Close History</span></button>
+    </div>
+    <p class="hood__lede" data-history="lede">Worked out in this browser from every change saved on this device.</p>
+    <p class="hood__actions"><button type="button" class="button button--primary" data-action="travel"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Step back through time</button></p>
+    <div data-insights></div>
+  </aside>
+
+  <aside class="hood" id="assistant" aria-labelledby="assistant-title" hidden>
+    <div class="hood__head">
+      <h2 class="hood__title" id="assistant-title" tabindex="-1">Assistant</h2>
+      <button type="button" class="tool" data-action="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="sr-only">Close Assistant</span></button>
+    </div>
+    <p class="hood__lede" data-ai="status"></p>
+
+    <section class="hood__section" data-ai-ready>
+      <h3 id="ai-draft-heading" tabindex="-1">Draft cards</h3>
+      <form class="ai-form" data-ai="draft-form">
+        <label class="editor__label" for="ai-draft">Notes, an email or a plan</label>
+        <textarea class="field field--area" id="ai-draft" name="text" rows="5" maxlength="6000" placeholder="We need to book the venue, send invites by Friday, and Sam is already writing the agenda."></textarea>
+        <div class="ai-form__row">
+          <label class="editor__label" for="ai-draft-column">Add to</label>
+          <select class="select" id="ai-draft-column" name="column"></select>
+        </div>
+        <p class="hood__actions"><button type="submit" class="button button--primary"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg>Draft cards</button></p>
+      </form>
+      <div class="ai-result" data-ai="draft-result" aria-live="polite"></div>
+    </section>
+
+    <section class="hood__section" data-ai-ready>
+      <h3 id="ai-ask-heading" tabindex="-1">Ask about this board</h3>
+      <div class="chips" role="group" aria-label="Suggested questions">
+        <button type="button" class="chip" data-ask="Summarize where things stand and what changed this week.">Summarize this week</button>
+        <button type="button" class="chip" data-ask="Which cards look stuck or forgotten, and why?">What looks stuck?</button>
+        <button type="button" class="chip" data-ask="What should I work on next, and why? Pick at most three cards.">What next?</button>
+      </div>
+      <form class="ai-form" data-ai="ask-form">
+        <label class="sr-only" for="ai-question">Question</label>
+        <div class="ai-form__ask">
+          <input class="field" id="ai-question" name="question" type="text" maxlength="500" autocomplete="off" placeholder="Ask anything about your cards">
+          <button type="submit" class="button button--quiet">Ask</button>
+        </div>
+      </form>
+      <div class="ai-result" data-ai="answer" aria-live="polite"></div>
+    </section>
+
+    <section class="hood__section">
+      <h3 id="ai-settings" tabindex="-1">How it runs</h3>
+      <fieldset class="choices">
+        <legend class="sr-only">Model</legend>
+        <label class="choice"><input type="radio" name="ai-provider" value="auto" checked><span><strong>Automatic</strong><span class="choice__note">The model built into this browser when there is one, otherwise Claude if you add a key.</span></span></label>
+        <label class="choice"><input type="radio" name="ai-provider" value="device"><span><strong>On this device only</strong><span class="choice__note">Nothing leaves the browser. Needs a browser with a built-in model, such as recent desktop Chrome.</span></span></label>
+        <label class="choice"><input type="radio" name="ai-provider" value="claude"><span><strong>Claude, with your API key</strong><span class="choice__note">Works in any browser, online. The cards you ask about are sent to Anthropic.</span></span></label>
+      </fieldset>
+      <form class="ai-form" data-ai="key-form">
+        <label class="editor__label" for="ai-key">Claude API key</label>
+        <div class="ai-form__ask">
+          <input class="field" id="ai-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+          <button type="submit" class="button button--quiet">Save key</button>
+        </div>
+        <p class="hood__note">Kept in this browser only. It is never exported, shared or synced to other devices. <button type="button" class="link-button" data-action="forget-key" hidden>Forget the key</button></p>
+      </form>
+    </section>
+  </aside>
+
+  <section class="travel" id="travel" aria-labelledby="travel-title" hidden>
+    <h2 class="sr-only" id="travel-title">Time travel</h2>
+    <div class="travel__top">
+      <span class="flap flap--small travel__flap" data-travel="flap" aria-hidden="true"></span>
+      <p class="travel__what" data-travel="what"></p>
+    </div>
+    <div class="travel__controls">
+      <button type="button" class="tool" data-travel="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span class="sr-only">Play</span></button>
+      <label class="sr-only" for="travel-range">Point in history</label>
+      <input class="travel__range" id="travel-range" type="range" min="1" max="1" step="1" value="1">
+      <button type="button" class="button button--primary" data-travel="restore">Restore this version</button>
+      <button type="button" class="button button--band" data-travel="done">Back to now</button>
+    </div>
+  </section>
 </div>
+
+<dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
+  <form method="dialog" class="dialog__frame">
+    <div class="hood__head">
+      <h2 class="dialog__title" id="dialog-title"></h2>
+      <button type="submit" class="tool" value="cancel" formnovalidate><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="sr-only">Close</span></button>
+    </div>
+    <div class="dialog__body"></div>
+    <div class="dialog__actions"></div>
+  </form>
+</dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="sr-only" id="announcer" aria-live="assertive"></div>

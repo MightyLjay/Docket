@@ -1,5 +1,5 @@
 // Browser checks for Docket: npm run test:browser
-// Starts Docket on a free port, then runs the functional, touch and
+// Starts Docket on a free port, then runs the functional, touch, feature and
 // accessibility suites in Chromium, one after another. Each starts from a fresh
 // browser profile, so it begins with the sample board.
 //
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createDocketServer } from '../../scripts/serve.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const suites = ['functional.cjs', 'touch.cjs', 'a11y.cjs'];
+const suites = ['functional.cjs', 'touch.cjs', 'features.cjs', 'a11y.cjs'];
 
 const server = createDocketServer();
 await new Promise((resolve) => server.listen(0, resolve));

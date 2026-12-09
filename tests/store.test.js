@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, validateBoard, sampleBoard, summarize, matches, exportBoard, cardCount, LIMITS } from '../js/store.js';
+import { apply, replaceSteps, validateBoard, sampleBoard, summarize, matches, exportBoard, cardCount, LIMITS } from '../js/store.js';
 
 function ids() {
   let n = 0;
@@ -236,4 +236,28 @@ test('journal wording names the card and where it went', () => {
   assert.deepEqual(summarize(action, b, after), { verb: 'Moved', subject: 'Drag this card to Doing', detail: 'To do → Doing' });
   const del = { type: 'card/delete', cardId: id };
   assert.equal(summarize(del, b, apply(b, del).board).detail, 'from To do');
+});
+
+test('replaceSteps reproduces a whole new board as steps', () => {
+  const before = sampleBoard(ids(), 0);
+  const target = {
+    title: 'Imported',
+    columns: [
+      { id: before.columns[2].id, title: 'Finished', cardIds: [] },
+      { id: 'fresh', title: 'Later', cardIds: ['k1', before.columns[0].cardIds[0]] },
+    ],
+    cards: {
+      k1: { id: 'k1', title: 'Kept from file', notes: 'n', createdAt: 5, updatedAt: 5 },
+      [before.columns[0].cardIds[0]]: { ...before.cards[before.columns[0].cardIds[0]], title: 'Renamed' },
+    },
+  };
+  const steps = replaceSteps(before, target);
+  assert.ok(steps);
+  const result = apply(before, { type: 'batch', actions: steps, reason: 'import' });
+  assert.deepEqual(result.board.columns, target.columns);
+  assert.equal(result.board.title, 'Imported');
+  assert.equal(result.board.cards.k1.createdAt, 5);
+  assert.equal(summarize({ type: 'batch', actions: steps, reason: 'import' }, before, result.board).verb, 'Imported board');
+  const back = apply(result.board, result.inverse);
+  assert.deepEqual(back.board.columns, before.columns);
 });

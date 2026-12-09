@@ -30,6 +30,10 @@ import { ago, h } from './view.js';
  *   installed: boolean,
  *   journal: (limit: number) => Promise<Entry[]>,
  *   journalSize: () => Promise<number>,
+ *   device: () => Promise<string>,
+ *   opsCount: () => Promise<number>,
+ *   link: { supported: boolean, state: string, peer: string, error: string, lastSync: number },
+ *   file: { supported: boolean, name: string, permission: string, lastWrite: number, error: string },
  * }} Info
  */
 
@@ -42,9 +46,10 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
  *   toggle: HTMLButtonElement,
  *   getInfo: () => Info,
  *   onAction: (action: string, payload?: any) => void,
+ *   beforeOpen?: () => void,
  * }} options
  */
-export function createHood({ panel, toggle, getInfo, onAction }) {
+export function createHood({ panel, toggle, getInfo, onAction, beforeOpen }) {
   let open = false;
   let timer = 0;
   let busy = false;
@@ -57,6 +62,7 @@ export function createHood({ panel, toggle, getInfo, onAction }) {
    * @param {{ focus?: boolean, section?: string }} [options]
    */
   function setOpen(next, { focus = true, section = '' } = {}) {
+    if (next && !open) beforeOpen?.();
     open = next;
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
@@ -88,12 +94,13 @@ export function createHood({ panel, toggle, getInfo, onAction }) {
     const action = button.dataset.action || '';
     if (action !== 'close') onAction(action);
   });
-  const file = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[type="file"]'));
-  file?.addEventListener('change', () => {
-    const chosen = file.files?.[0];
-    if (chosen) onAction('import', chosen);
-    file.value = '';
-  });
+  for (const file of /** @type {NodeListOf<HTMLInputElement>} */ (panel.querySelectorAll('input[type="file"]'))) {
+    file.addEventListener('change', () => {
+      const chosen = file.files?.[0];
+      if (chosen) onAction(file.dataset.file === 'sync' ? 'sync-load' : 'import', chosen);
+      file.value = '';
+    });
+  }
 
   async function refresh() {
     if (!open) return;
@@ -143,13 +150,39 @@ export function createHood({ panel, toggle, getInfo, onAction }) {
     fact('remote', info.lastRemote ? `${clock.format(info.lastRemote)} (${ago(info.lastRemote)})` : 'None yet. Open another tab and change something there.');
     fact('history', `${plural(info.undo, 'change')} to undo, ${plural(info.redo, 'change')} to redo`);
 
+    // Devices
+    fact('link', linkText(info.link));
+    const linkButton = panel.querySelector('[data-action="link"]');
+    if (linkButton instanceof HTMLButtonElement) {
+      linkButton.hidden = !info.link.supported;
+      const label = info.link.state === 'open' ? 'Linked: details' : 'Link a device';
+      if (linkButton.lastChild && linkButton.lastChild.textContent !== label) linkButton.lastChild.textContent = label;
+    }
+
+    // Saving to a file
+    const fileBox = panel.querySelector('[data-file-save]');
+    if (fileBox instanceof HTMLElement) {
+      fileBox.hidden = !info.file.supported;
+      const f = info.file;
+      fact('file', !f.name
+        ? 'Keep a copy of the board in a file of your choice, such as one in a folder that syncs. Docket rewrites it after every change.'
+        : f.permission === 'granted'
+          ? `Saving to ${f.name} after every change${f.lastWrite ? `, last at ${clock.format(f.lastWrite)}` : ''}.${f.error ? ` The last write failed: ${f.error}` : ''}`
+          : `Saving to ${f.name} is paused until you allow it again.`);
+      /** @type {HTMLElement} */ (panel.querySelector('[data-action="file-pick"]')).hidden = Boolean(f.name);
+      /** @type {HTMLElement} */ (panel.querySelector('[data-action="file-resume"]')).hidden = !f.name || f.permission === 'granted';
+      /** @type {HTMLElement} */ (panel.querySelector('[data-action="file-stop"]')).hidden = !f.name;
+    }
+
     // The slower facts: storage, cache and journal.
-    const [estimate, persisted, cache, entries, size] = await Promise.all([
+    const [estimate, persisted, cache, entries, size, device, ops] = await Promise.all([
       navigator.storage?.estimate?.().catch(() => null) ?? null,
       navigator.storage?.persisted?.().catch(() => false) ?? false,
       cacheInfo().catch(() => null),
       info.journal(JOURNAL_ROWS).catch(() => []),
       info.journalSize().catch(() => 0),
+      info.device().catch(() => ''),
+      info.opsCount().catch(() => 0),
     ]);
     if (!open) return;
 
@@ -163,6 +196,8 @@ export function createHood({ panel, toggle, getInfo, onAction }) {
       ? `${plural(cache.files, 'file')}, ${bytes(cache.bytes)}, in cache “${cache.name}”`
       : info.worker.supported ? 'Nothing cached yet' : 'This browser has no service workers');
 
+    fact('device', device ? `Device ${device}` : 'Not known');
+    fact('ops', `${plural(ops, 'change')} kept, for time travel and merging`);
     fact('journal-size', size
       ? `${plural(size, 'change')} kept on this device${size > JOURNAL_ROWS ? `, newest ${JOURNAL_ROWS} shown` : ''}.`
       : 'No changes yet. Move a card and it appears here.');
@@ -187,6 +222,15 @@ export function createHood({ panel, toggle, getInfo, onAction }) {
   };
 }
 
+/** @param {Info['link']} link */
+function linkText(link) {
+  if (!link.supported) return 'This browser cannot link directly. Use a sync file.';
+  if (link.state === 'open') return `Linked to device ${link.peer || '…'}, live${link.lastSync ? `. Last sync ${clock.format(link.lastSync)}` : ''}`;
+  if (link.state === 'connecting' || link.state === 'offering' || link.state === 'answering') return 'Linking…';
+  if (link.state === 'failed' || link.state === 'closed') return `Not linked. ${link.error}`;
+  return 'Not linked';
+}
+
 /** @param {Info} info */
 function workerText(info) {
   const worker = info.worker;
@@ -206,11 +250,11 @@ function row(entry, tab) {
   return h('tr', { class: mine ? '' : 'journal__remote' },
     h('td', { class: 'journal__time' }, clock.format(entry.at)),
     h('td', { class: 'journal__change' },
-      h('span', { class: 'journal__verb' }, entry.via === 'undo' ? `Undo: ${entry.verb.toLowerCase()}` : entry.via === 'redo' ? `Redo: ${entry.verb.toLowerCase()}` : entry.verb),
+      h('span', { class: 'journal__verb' }, entry.via === 'sync' ? entry.verb : entry.via === 'undo' ? `Undo: ${entry.verb.toLowerCase()}` : entry.via === 'redo' ? `Redo: ${entry.verb.toLowerCase()}` : entry.verb),
       entry.subject ? ` “${entry.subject}”` : '',
       entry.detail ? h('span', { class: 'journal__detail' }, entry.detail) : '',
     ),
-    h('td', { class: 'journal__tab' }, mine ? 'This tab' : entry.tab),
+    h('td', { class: 'journal__tab' }, entry.via === 'sync' ? 'Sync' : mine ? 'This tab' : entry.tab),
   );
 }
 

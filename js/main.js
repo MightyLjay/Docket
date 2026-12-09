@@ -7,8 +7,17 @@
  * transaction. When the save returns, the saved board becomes the board on
  * screen, so a change another tab made in the meantime is never lost.
  */
-import { apply, sampleBoard, validateBoard, exportBoard, cardCount, plural, cleanLine, LIMITS } from './store.js';
+import { apply, replaceSteps, sampleBoard, sampleIds, validateBoard, exportBoard, cardCount, plural, cleanLine, LIMITS } from './store.js';
 import { openStorage } from './db.js';
+import { insights, isOp } from './history.js';
+import { createTravel } from './travel.js';
+import { renderInsights } from './insights-view.js';
+import { createPanel } from './panel.js';
+import { createLink } from './devices.js';
+import { shareLink, readShareHash, encrypt, decrypt, isEncrypted, createFileSave, LINK_LIMIT } from './share.js';
+import { askPassphrase, confirmDialog, openDialog } from './dialog.js';
+import { createAI } from './ai.js';
+import { createAssistant } from './assistant.js';
 import { createSync } from './sync.js';
 import { createView, renameInPlace, h, icon } from './view.js';
 import { createDrag } from './drag.js';
@@ -36,6 +45,12 @@ const els = {
   newCard: $('#new-card'),
   hood: $('#hood'),
   hoodToggle: /** @type {HTMLButtonElement} */ ($('#hood-toggle')),
+  history: $('#history'),
+  historyToggle: /** @type {HTMLButtonElement} */ ($('#history-toggle')),
+  insights: $('#history [data-insights]'),
+  assistant: $('#assistant'),
+  assistantToggle: /** @type {HTMLButtonElement} */ ($('#assistant-toggle')),
+  travel: $('#travel'),
   wordmark: $('#wordmark-flap'),
   saved: $('#status-saved'),
   savedText: $('#status-saved-text'),
@@ -81,10 +96,13 @@ setFlap(els.wordmark, 'DOCKET', { animate: true, fromBlank: true, stagger: 45, m
 const storage = await openStorage({
   onVersionChange: () => toast('Docket was updated in another tab. Reload this tab to keep working.', { action: 'Reload', onAction: () => location.reload(), sticky: true }),
 });
-const first = await storage.init(() => sampleBoard(makeId));
+// The sample board is the same on every device, so two fresh devices share a history.
+const first = await storage.init(() => sampleBoard(sampleIds(), 0));
 state.board = first.board;
 state.rev = first.rev;
 state.savedAt = first.savedAt;
+const me = await storage.identity().catch(() => ({ device: '', clock: 0 }));
+const ai = createAI();
 
 const view = createView({
   root: els.board,
@@ -111,11 +129,14 @@ const view = createView({
     onColumnCommand: (columnId, command) => columnCommand(columnId, command),
     onRenameColumn: (columnId, title) => { dispatch({ type: 'column/rename', columnId, title }); },
     onAddColumn: () => addColumn(state.board.columns.length),
+    canSuggest: () => Boolean(ai.engine()),
+    onSuggestSteps: (cardId, values) => ai.steps(values),
   },
 });
 
 const drag = createDrag({
   root: els.board,
+  canDrag: () => !travel.active(),
   view,
   getBoard: () => state.board,
   announce: (message) => announce(message),
@@ -144,9 +165,80 @@ const worker = registerWorker({
   onUpdateReady: (applyUpdate) => toast('A new version of Docket is ready.', { action: 'Reload', onAction: applyUpdate, sticky: true }),
 });
 
+const travel = createTravel({
+  bar: els.travel,
+  getOps: () => storage.ops(),
+  device: () => me.device,
+  onShow: () => render({ animate: true }),
+  onRestore: async (board) => {
+    const result = await dispatch({ type: 'board/replace', board, reason: 'history' });
+    if (result?.changed) toastUndo('The board is back to that version.');
+  },
+  onExit: () => els.historyToggle.focus(),
+  speak: (message) => speak(message),
+});
+
+const link = createLink({
+  identity: () => storage.identity(),
+  getOps: () => storage.ops(),
+  onOps: (ops, from, role) => mergeFrom(ops, from, { live: true, role }),
+  onState: () => {
+    link.updateDialog();
+    hood.refresh();
+  },
+  pageUrl: () => location.href.split('#')[0],
+});
+
+const fileSave = createFileSave({
+  load: () => storage.getSetting('file'),
+  store: (handle) => storage.setSetting('file', handle),
+  onChange: () => hood.refresh(),
+});
+
+const historyPanel = createPanel({
+  panel: els.history,
+  toggle: els.historyToggle,
+  beforeOpen: () => closePanels('history'),
+  onOpen: () => refreshInsights(),
+});
+els.history.querySelector('[data-action="travel"]')?.addEventListener('click', () => {
+  historyPanel.setOpen(false, { focus: false });
+  travel.start();
+});
+
+const assistantPanel = createPanel({
+  panel: els.assistant,
+  toggle: els.assistantToggle,
+  beforeOpen: () => closePanels('assistant'),
+  onOpen: () => {
+    ai.check().then(() => assistant.refresh());
+    assistant.refresh();
+  },
+});
+const assistant = createAssistant({
+  panel: els.assistant,
+  ai,
+  getBoard: () => state.board,
+  getContext: async () => {
+    const [entries, ops] = await Promise.all([storage.journal(40).catch(() => []), storage.ops().catch(() => [])]);
+    return { entries, ages: insights(ops).ages };
+  },
+  addCards: async (columnId, cards) => {
+    const result = await dispatch({
+      type: 'batch',
+      actions: cards.map((card) => ({ type: 'card/add', card: { id: makeId(), title: card.title, notes: card.notes }, columnId })),
+    });
+    if (result?.changed) toastUndo(`Added ${plural(cards.length, 'card')} from the assistant.`);
+    return Boolean(result?.changed);
+  },
+  onEngineChange: () => {},
+  speak: (message) => speak(message),
+});
+
 const hood = createHood({
   panel: els.hood,
   toggle: els.hoodToggle,
+  beforeOpen: () => closePanels('hood'),
   getInfo: () => ({
     board: state.board,
     rev: state.rev,
@@ -166,6 +258,10 @@ const hood = createHood({
     installed: state.installed,
     journal: (limit) => storage.journal(limit),
     journalSize: () => storage.journalSize(),
+    device: async () => (await storage.identity()).device,
+    opsCount: async () => (await storage.ops()).length,
+    link: { supported: link.supported, ...link.state() },
+    file: fileSave.state(),
   }),
   onAction: (action, payload) => hoodAction(action, payload),
 });
@@ -178,6 +274,9 @@ if (!storage.persistent) {
   toast('This browser blocked storage, so changes will be lost when you close this tab.', { sticky: true });
 }
 if (location.hash === '#under-the-hood') hood.setOpen(true, { focus: false });
+fileSave.init();
+ai.check();
+openFromHash();
 
 /* ---------- Changes ---------- */
 
@@ -187,6 +286,16 @@ if (location.hash === '#under-the-hood') hood.setOpen(true, { focus: false });
  * @param {{ via?: 'edit' | 'undo' | 'redo', label?: string }} [options]
  */
 async function dispatch(action, { via = 'edit', label = '' } = {}) {
+  if (travel.active() && !(action.type === 'board/replace' && action.reason === 'history')) {
+    toast('You are looking at the past. Choose Back to now to make changes.');
+    return null;
+  }
+  // A whole-board change is saved as the steps that make it, so it merges
+  // with changes from other devices instead of overwriting them.
+  if (action.type === 'board/replace') {
+    const steps = replaceSteps(state.board, action.board);
+    if (steps) action = { type: 'batch', actions: steps, reason: action.reason };
+  }
   const stamped = { ...action, at: Date.now() };
   const optimistic = apply(state.board, stamped);
   if (!optimistic.changed) return null;
@@ -226,9 +335,18 @@ async function dispatch(action, { via = 'edit', label = '' } = {}) {
     if (state.reloadQueued) reload();
   }
   sync.announce(result.rev);
+  afterChange();
+  return result;
+}
+
+/** Everything that follows a saved change, whoever made it. */
+function afterChange() {
   updateChrome();
   hood.refresh();
-  return result;
+  link.flush();
+  fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
+  if (historyPanel.isOpen()) refreshInsightsSoon();
+  if (travel.active()) travel.refresh();
 }
 
 async function undo() {
@@ -276,8 +394,7 @@ async function reload({ remote = false, force = false } = {}) {
     toast('The card you were editing was deleted in another tab.');
   }
   if (remote) speak('Updated from another tab.');
-  updateChrome();
-  hood.refresh();
+  afterChange();
 }
 
 /** @param {string} cardId */
@@ -340,35 +457,21 @@ function columnCommand(columnId, command) {
  */
 async function hoodAction(action, payload) {
   if (action === 'export') {
-    const data = JSON.stringify(exportBoard(state.board), null, 2);
-    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-    const day = new Date().toISOString().slice(0, 10);
-    const name = `docket-${state.board.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board'}-${day}.json`;
-    const link = h('a', { href: url, download: name, hidden: true });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast(`Exported the board as ${name}.`);
+    const saved = await download(exportBoard(state.board), 'board');
+    if (saved) toast(`Exported the board as ${saved}.`);
   } else if (action === 'import' && payload instanceof File) {
     let board;
     try {
-      const text = await payload.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        throw new Error('it is not a JSON file');
-      }
-      board = validateBoard(data);
+      board = validateBoard(await readFile(payload));
     } catch (error) {
+      if (error instanceof Cancelled) return;
       toast(`Could not import ${payload.name}: ${error instanceof Error ? lowerFirst(error.message) : error}`);
       return;
     }
     const result = await dispatch({ type: 'board/replace', board, reason: 'import' });
     if (result?.changed) toastUndo(`Imported “${board.title}” with ${plural(cardCount(board), 'card')}.`);
   } else if (action === 'reset') {
-    const result = await dispatch({ type: 'board/replace', board: sampleBoard(makeId), reason: 'reset' });
+    const result = await dispatch({ type: 'board/replace', board: sampleBoard(sampleIds(), 0), reason: 'reset' });
     if (result?.changed) toastUndo('The board is back to the sample cards.');
   } else if (action === 'persist') {
     const granted = await navigator.storage?.persist?.().catch(() => false);
@@ -376,6 +479,51 @@ async function hoodAction(action, payload) {
       ? 'Done. The browser will keep your board even when space runs low.'
       : 'The browser said no. Browsers usually agree once a site is installed or used often.');
     hood.refresh();
+  } else if (action === 'link') {
+    link.openFlow();
+  } else if (action === 'sync-save') {
+    const { device } = await storage.identity();
+    const ops = await storage.ops();
+    const saved = await download({ format: 'docket-sync', version: 1, device, exportedAt: new Date().toISOString(), ops }, 'sync');
+    if (saved) toast(`Saved ${plural(ops.length, 'change')} as ${saved}. Merge it on the other device.`);
+  } else if (action === 'sync-load' && payload instanceof File) {
+    let data;
+    try {
+      data = await readFile(payload);
+      if (!data || data.format !== 'docket-sync' || !Array.isArray(data.ops)) throw new Error('It is not a Docket sync file. Use Import for an exported board.');
+    } catch (error) {
+      if (error instanceof Cancelled) return;
+      toast(`Could not merge ${payload.name}: ${error instanceof Error ? lowerFirst(error.message) : error}`);
+      return;
+    }
+    mergeFrom(data.ops, `device ${String(data.device || '?').slice(0, 16)}`, { live: false, role: 'join' });
+  } else if (action === 'share') {
+    const url = await shareLink(state.board, location.href.split('#')[0]);
+    if (url.length > LINK_LIMIT) {
+      toast('This board is too big for a link. Export it as a file instead.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(`Copied a link holding “${state.board.title}”. The board travels inside the link; nothing is uploaded.`);
+    } catch {
+      const field = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'code-box', readonly: true, rows: '4', 'aria-label': 'Share link' }));
+      field.value = url;
+      openDialog({ heading: 'Share link', content: [h('p', {}, 'Copy this link. The board travels inside it; nothing is uploaded.'), field], buttons: [{ label: 'Done', value: 'ok', primary: true }], onOpen: () => field.select() });
+    }
+  } else if (action === 'file-pick') {
+    try {
+      await fileSave.pick();
+      fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
+      toast(`Docket now saves the board to ${fileSave.state().name} after every change.`);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) toast(`Could not use that file: ${error instanceof Error ? error.message : error}`);
+    }
+  } else if (action === 'file-resume') {
+    if (await fileSave.resume()) fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
+  } else if (action === 'file-stop') {
+    await fileSave.stop();
+    toast('Stopped saving to the file. The file itself is left as it is.');
   } else if (action === 'install' && state.installPrompt) {
     const prompt = state.installPrompt;
     state.installPrompt = null;
@@ -390,7 +538,8 @@ async function hoodAction(action, payload) {
 
 /** @param {{ animate?: boolean }} [options] */
 function render(options = {}) {
-  view.render(state.board, { query: state.query, animate: options.animate });
+  const board = (travel.active() && travel.board()) || state.board;
+  view.render(board, { query: state.query, animate: options.animate });
   if (!state.renamingTitle && els.title.textContent !== state.board.title) els.title.textContent = state.board.title;
   document.title = `${state.board.title} · Docket`;
 }
@@ -491,7 +640,7 @@ function wire() {
 
   els.board.addEventListener('click', (event) => {
     const body = /** @type {HTMLElement} */ (event.target).closest('.card__body');
-    if (body && !drag.active()) view.openEditor(/** @type {HTMLElement} */ (body.closest('.card')).dataset.id || '');
+    if (body && !drag.active() && !travel.active()) view.openEditor(/** @type {HTMLElement} */ (body.closest('.card')).dataset.id || '');
   });
   els.board.addEventListener('keydown', cardKeys);
   // Space activates buttons on key up; a card uses Space to pick itself up instead.
@@ -527,6 +676,8 @@ function wire() {
   addEventListener('pageshow', (event) => {
     if (event.persisted) reload({ force: true });
   });
+  // A share link or device code opened in a tab that already shows Docket.
+  addEventListener('hashchange', () => openFromHash());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') reload();
   });
@@ -540,6 +691,7 @@ function cardKeys(event) {
   const target = /** @type {HTMLElement} */ (event.target);
   const body = target.closest?.('.card__body');
   if (!body) return;
+  if (travel.active() && !event.key.startsWith('Arrow') && event.key !== 'Home' && event.key !== 'End') return;
   if (drag.keydown(event)) return;
   const li = /** @type {HTMLLIElement} */ (body.closest('.card'));
   const cardId = li.dataset.id || '';
@@ -623,6 +775,10 @@ function globalKeys(event) {
   } else if (event.key === 'n' || event.key === 'N') {
     event.preventDefault();
     newCard();
+  } else if (event.key === 'h' || event.key === 'H') {
+    event.preventDefault();
+    closePanels('');
+    travel.start();
   } else if (event.key === '?') {
     event.preventDefault();
     hood.setOpen(true, { section: 'hood-keys' });
@@ -631,6 +787,10 @@ function globalKeys(event) {
 
 /** Opens the add-card form in the column you are in, or the first. */
 function newCard() {
+  if (travel.active()) {
+    toast('You are looking at the past. Choose Back to now to make changes.');
+    return;
+  }
   const focused = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('.column') || null);
   const columnId = focused?.dataset.id || state.board.columns[0]?.id;
   if (!columnId) return;
@@ -640,6 +800,197 @@ function newCard() {
     render();
   }
   view.openComposer(columnId);
+}
+
+/* ---------- History, sync and files ---------- */
+
+/** Only one side panel is open at a time. @param {string} keep */
+function closePanels(keep) {
+  if (keep !== 'hood' && hood.isOpen()) hood.setOpen(false, { focus: false });
+  if (keep !== 'history' && historyPanel.isOpen()) historyPanel.setOpen(false, { focus: false });
+  if (keep !== 'assistant' && assistantPanel.isOpen()) assistantPanel.setOpen(false, { focus: false });
+}
+
+let insightsTimer = 0;
+function refreshInsightsSoon() {
+  clearTimeout(insightsTimer);
+  insightsTimer = window.setTimeout(refreshInsights, 300);
+}
+
+async function refreshInsights() {
+  const ops = await storage.ops().catch(() => []);
+  const lede = els.history.querySelector('[data-history="lede"]');
+  if (lede) lede.textContent = `Worked out in this browser from the ${plural(ops.length, 'change')} saved on this device. Nothing is sent anywhere.`;
+  renderInsights(els.insights, insights(ops), {
+    onFocusCard: (cardId) => {
+      historyPanel.setOpen(false, { focus: false });
+      if (state.query) {
+        els.search.value = '';
+        state.query = '';
+        render();
+      }
+      view.card(cardId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      view.focusCard(cardId);
+    },
+  });
+}
+
+/**
+ * Merges operations from another device into this one's history.
+ * @param {any[]} ops
+ * @param {string} from
+ * @param {{ live: boolean, role: 'host' | 'join' }} options
+ */
+async function mergeFrom(ops, from, { live, role }) {
+  const valid = ops.filter(isOp);
+  let result;
+  try {
+    result = await storage.merge(valid, { tab, from });
+  } catch (error) {
+    toast(`Could not merge the changes from ${from}: ${error instanceof Error ? error.message : error}`);
+    return;
+  }
+  if (!result.related) {
+    // Two boards with different beginnings cannot be merged. The device that
+    // joins decides; the one that showed the code keeps its board.
+    if (role === 'host') return;
+    const replace = await confirmDialog({
+      heading: 'Different boards',
+      text: `This device and ${from} started from different boards, so they cannot be merged. Replace the board on this device with the one from ${from}? You can undo it from the message that follows.`,
+      yes: 'Replace this board',
+      no: live ? 'Unlink' : 'Cancel',
+      danger: true,
+    });
+    if (!replace) {
+      if (live) link.disconnect();
+      return;
+    }
+    const adopted = await storage.adopt(valid, { tab, from });
+    showSaved(adopted);
+    toast(`This device now has the board from ${from}.`, {
+      action: 'Undo',
+      onAction: async () => {
+        if (live) link.disconnect();
+        const back = await storage.adopt(adopted.previous.ops, { tab, from: 'the earlier copy on this device' });
+        showSaved(back);
+        toast('Your earlier board is back.');
+      },
+    });
+    return;
+  }
+  if (result.changed) {
+    showSaved(result);
+    speak(`Synced ${plural(result.incoming, 'change')} from ${from}.`);
+    if (!live) toast(`Merged ${plural(result.incoming, 'change')} from ${from}. Changes made on both devices are kept.`);
+  } else if (!live) {
+    toast(`Nothing new in that file: this device already has all ${plural(valid.length, 'change')}.`);
+  }
+  if (!live && result.outgoing.length) {
+    // The file lacked some of this device's changes; offer the way back.
+    setTimeout(() => toast(`${from} lacks ${plural(result.outgoing.length, 'change')} from this device. Save a sync file here and merge it there.`), 7200);
+  }
+}
+
+/** Shows a board that storage just saved outside dispatch(). @param {{ board: Board, rev: number, savedAt: number }} saved */
+function showSaved(saved) {
+  state.board = saved.board;
+  state.rev = saved.rev;
+  state.savedAt = saved.savedAt;
+  state.savedBy = tab;
+  if (!state.pending && !drag.active()) render({ animate: true });
+  else state.reloadQueued = true;
+  sync.announce(saved.rev);
+  afterChange();
+}
+
+/** Thrown when someone cancels a passphrase prompt. */
+class Cancelled extends Error {}
+
+/**
+ * Reads a JSON file, asking for the passphrase when it is protected.
+ * @param {File} file
+ */
+async function readFile(file) {
+  const text = await file.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('it is not a JSON file');
+  }
+  if (!isEncrypted(data)) return data;
+  for (;;) {
+    const passphrase = await askPassphrase({ heading: 'Protected file', intro: `${file.name} is protected with a passphrase.`, action: 'Open' });
+    if (passphrase === null) throw new Cancelled();
+    try {
+      return await decrypt(data, passphrase);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error));
+    }
+  }
+}
+
+/**
+ * Downloads data as a JSON file, encrypted if the visitor asked for that.
+ * Returns the file name, or '' when cancelled.
+ * @param {unknown} data
+ * @param {'board' | 'sync'} kind
+ */
+async function download(data, kind) {
+  const protect = /** @type {HTMLInputElement | null} */ (els.hood.querySelector('[data-option="encrypt"]'))?.checked;
+  let body = data;
+  if (protect) {
+    const passphrase = await askPassphrase({
+      heading: 'Protect the file',
+      intro: 'Anyone with the file and this passphrase can open it. Docket cannot recover a forgotten passphrase.',
+      confirm: true,
+      action: 'Protect and save',
+    });
+    if (passphrase === null) return '';
+    body = await encrypt(data, passphrase);
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const slug = state.board.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
+  const name = `docket-${slug}${kind === 'sync' ? '-sync' : ''}${protect ? '-protected' : ''}-${day}.json`;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' }));
+  const anchor = h('a', { href: url, download: name, hidden: true });
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return name;
+}
+
+/** Opens a shared board or a device link that arrived in the address. */
+async function openFromHash() {
+  const hash = location.hash;
+  if (!hash.startsWith('#board=') && !hash.startsWith('#link=')) return;
+  clearHash();
+  if (hash.startsWith('#link=')) {
+    link.openFlow(hash.slice('#link='.length));
+    return;
+  }
+  let board;
+  try {
+    board = validateBoard(await readShareHash(hash));
+  } catch {
+    toast('That share link is damaged or incomplete.');
+    return;
+  }
+  const open = await confirmDialog({
+    heading: 'Open a shared board',
+    text: `Someone shared “${board.title}” with ${plural(cardCount(board), 'card')}. Open it in place of the board on this device? Undo brings yours back.`,
+    yes: 'Open shared board',
+    no: 'Keep my board',
+  });
+  if (!open) return;
+  const result = await dispatch({ type: 'board/replace', board, reason: 'shared' });
+  if (result?.changed) toastUndo(`Opened “${board.title}”.`);
+}
+
+/** Takes the shared board or code out of the address, so a reload does not repeat it. */
+function clearHash() {
+  globalThis.history.replaceState(null, '', location.pathname + location.search);
 }
 
 /* ---------- Messages ---------- */

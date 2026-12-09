@@ -21,6 +21,8 @@ import { setFlap, flapCount } from './flap.js';
  *   onColumnCommand: (columnId: string, command: string) => void,
  *   onRenameColumn: (columnId: string, title: string) => void,
  *   onAddColumn: () => void,
+ *   canSuggest?: () => boolean,
+ *   onSuggestSteps?: (cardId: string, values: { title: string, notes: string }) => Promise<string[]>,
  * }} Handlers
  */
 
@@ -211,6 +213,7 @@ export function createView({ root, switcher, handlers }) {
       h('span', { class: 'card__title' }),
       // A visual preview only: screen readers hear "Has notes" from the description.
       h('span', { class: 'card__notes', 'aria-hidden': 'true' }),
+      h('span', { class: 'card__progress' }),
     );
     return /** @type {HTMLLIElement} */ (h('li', { class: 'card', dataset: { id } }, body));
   }
@@ -222,6 +225,12 @@ export function createView({ root, switcher, handlers }) {
     const excerpt = card.notes.replace(/\s+/g, ' ').slice(0, 160);
     setText(notes, excerpt);
     notes.hidden = !excerpt;
+    // A checklist in the notes ("- [ ]" and "- [x]" lines) shows as done of total.
+    const boxes = card.notes.match(/^\s*[-*] \[[ xX]\]/gm) || [];
+    const ticked = boxes.filter((b) => /\[[xX]\]/.test(b)).length;
+    const progress = /** @type {HTMLElement} */ (li.querySelector('.card__progress'));
+    setText(progress, boxes.length ? `${ticked} of ${boxes.length} steps done` : '');
+    progress.hidden = !boxes.length;
     const body = /** @type {HTMLElement} */ (li.querySelector('.card__body'));
     const describedBy = card.notes ? 'card-help-notes' : 'card-help';
     if (body.getAttribute('aria-describedby') !== describedBy) body.setAttribute('aria-describedby', describedBy);
@@ -256,6 +265,10 @@ export function createView({ root, switcher, handlers }) {
       error,
       h('label', { class: 'editor__label', for: 'e-notes' }, 'Notes'),
       notes,
+      handlers.canSuggest?.() ? h('div', { class: 'editor__assist' },
+        h('button', { type: 'button', class: 'button button--quiet', dataset: { editor: 'suggest' } }, icon('sparkle'), 'Suggest steps'),
+        h('span', { class: 'editor__assist-status', role: 'status' }),
+      ) : null,
       h('div', { class: 'editor__field' },
         h('label', { class: 'editor__label', for: 'e-column' }, 'Column'),
         select,
@@ -300,6 +313,29 @@ export function createView({ root, switcher, handlers }) {
     select.addEventListener('change', () => {
       handlers.onMoveCardTo(cardId, select.value);
       select.focus({ preventScroll: true });
+    });
+    const suggest = /** @type {HTMLButtonElement | null} */ (form.querySelector('[data-editor="suggest"]'));
+    suggest?.addEventListener('click', async () => {
+      const statusEl = /** @type {HTMLElement} */ (form.querySelector('.editor__assist-status'));
+      suggest.disabled = true;
+      statusEl.textContent = 'Thinking…';
+      try {
+        const steps = await (handlers.onSuggestSteps?.(cardId, { title: title.value, notes: notes.value }) ?? Promise.resolve([]));
+        if (!form.isConnected) return;
+        if (steps.length) {
+          const list = steps.map((step) => `- [ ] ${step}`).join('\n');
+          notes.value = notes.value.trim() ? `${notes.value.trimEnd()}\n\n${list}` : list;
+          autosize(notes);
+          statusEl.textContent = `Added ${plural(steps.length, 'step')} to the notes. Edit them, then press Done.`;
+          notes.focus();
+        } else {
+          statusEl.textContent = 'No steps to suggest.';
+        }
+      } catch (error) {
+        statusEl.textContent = error instanceof Error ? error.message : String(error);
+      } finally {
+        suggest.disabled = false;
+      }
     });
     form.querySelector('[data-editor="delete"]')?.addEventListener('click', () => {
       editingId = null;
