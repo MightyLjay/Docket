@@ -216,8 +216,9 @@ function row(entry, tab) {
 
 /** @param {number} n */
 export function bytes(n) {
-  if (n < 1024) return `${n} bytes`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+  // A no-break space keeps each number on the same line as its unit.
+  if (n < 1024) return `${n}\u00a0bytes`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)}\u00a0KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)}\u00a0MB`;
+  return `${(n / 1024 ** 3).toFixed(1)}\u00a0GB`;
 }
