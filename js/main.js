@@ -356,17 +356,18 @@ function afterChange() {
 }
 
 /**
- * The action that reverses a saved change. Normally the inverse kept when it
- * was made; but if changes from another device have since been merged in
- * before or around it, the inverse is worked out again from the log, so
- * undoing a deleted column also brings back a card added to it elsewhere.
+ * The action that reverses a saved change. With only this device's changes
+ * in the log, that is the inverse kept when it was made. Once another
+ * device's changes are merged in, one may sort before this change (a card
+ * added on a phone to the column deleted here), so the inverse is worked out
+ * again from the board as it stood just before the change in the merged log.
  * @param {{ action: any, opId?: string }} item
  */
 async function reverseOf(item) {
   if (!item.opId) return item.action;
   const ops = await storage.ops().catch(() => []);
   const index = ops.findIndex((op) => op.id === item.opId);
-  if (index < 0 || !ops.slice(index + 1).some((op) => op.device !== me.device)) return item.action;
+  if (index < 0 || !ops.some((op) => op.device && op.device !== me.device)) return item.action;
   const result = apply(replay(ops, index), ops[index].action);
   return result.changed ? result.inverse : null;
 }
@@ -906,33 +907,7 @@ async function mergeFrom(ops, from, { live, role, root = '' }) {
   const theirs = root || rootOf(valid);
   const mine = await currentRoot();
   if (theirs && mine && theirs !== mine) {
-    // Two boards with different beginnings cannot be merged. Over a link,
-    // the device that joins decides; the one that showed the code keeps its
-    // board. A file is always this device's own choice.
-    if (live && role === 'host') return;
-    if (foreign) {
-      if (foreign.root === theirs) foreign.ops.push(...valid);
-      return;
-    }
-    foreign = { root: theirs, ops: [...valid] };
-    let replace = false;
-    try {
-      replace = await confirmDialog({
-        heading: 'Different boards',
-        text: `This device and ${from} started from different boards, so they cannot be merged. Replace the board on this device with the one from ${from}? You can undo it from the message that follows.`,
-        yes: 'Replace this board',
-        no: live ? 'Unlink' : 'Cancel',
-        danger: true,
-      });
-    } finally {
-      ops = foreign.ops;
-      foreign = null;
-    }
-    if (!replace) {
-      if (live) link.disconnect();
-      return;
-    }
-    await adoptFrom(ops, from, live);
+    await differentBoard(valid, from, { live, role, theirs });
     return;
   }
   let result;
@@ -940,6 +915,12 @@ async function mergeFrom(ops, from, { live, role, root = '' }) {
     result = await storage.merge(valid, { tab, from });
   } catch (error) {
     toast(`Could not merge the changes from ${from}: ${error instanceof Error ? error.message : error}`);
+    return;
+  }
+  if (!result.related) {
+    // The cached root was out of date; storage knows better.
+    localRoot = '';
+    await differentBoard(valid, from, { live, role, theirs: theirs || 'unknown' });
     return;
   }
   if (result.changed) {
@@ -953,6 +934,54 @@ async function mergeFrom(ops, from, { live, role, root = '' }) {
     // The file lacked some of this device's changes; offer the way back.
     setTimeout(() => toast(`${from} lacks ${plural(result.outgoing.length, 'change')} from this device. Save a sync file here and merge it there.`), 7200);
   }
+}
+
+/**
+ * Two boards with different beginnings cannot be merged. Over a link, the
+ * device that joins decides; the one that showed the code keeps its board.
+ * A file is always this device's own choice. Changes that keep arriving
+ * while the question is open, or while the other board is being saved, are
+ * held and go with it.
+ * @param {any[]} ops
+ * @param {string} from
+ * @param {{ live: boolean, role?: 'host' | 'join', theirs: string }} options
+ */
+async function differentBoard(ops, from, { live, role, theirs }) {
+  if (live && role === 'host') return;
+  if (foreign) {
+    if (live && foreign.root === theirs) foreign.ops.push(...ops);
+    else if (!live) toast('Answer the question about the other board first.');
+    return;
+  }
+  const held = { root: theirs, ops: [...ops] };
+  foreign = held;
+  let replace = false;
+  try {
+    replace = await confirmDialog({
+      heading: 'Different boards',
+      text: `This device and ${from} started from different boards, so they cannot be merged. Replace the board on this device with the one from ${from}? You can undo it from the message that follows.`,
+      yes: 'Replace this board',
+      no: live ? 'Unlink' : 'Cancel',
+      danger: true,
+    });
+  } catch {
+    replace = false;
+  }
+  if (!replace) {
+    foreign = null;
+    if (live) link.disconnect();
+    return;
+  }
+  const count = held.ops.length;
+  let adopted = false;
+  try {
+    adopted = await adoptFrom(held.ops.slice(), from, live);
+  } finally {
+    foreign = null;
+  }
+  // Anything that arrived while the other board was being saved.
+  const late = held.ops.slice(count);
+  if (adopted && late.length) await mergeFrom(late, from, { live, role, root: theirs === 'unknown' ? '' : theirs });
 }
 
 /**
@@ -970,7 +999,7 @@ async function adoptFrom(ops, from, live) {
   } catch (error) {
     toast(`Could not take the board from ${from}: ${error instanceof Error ? error.message : error}`);
     if (live) link.disconnect();
-    return;
+    return false;
   }
   localRoot = '';
   state.undo.length = 0;
@@ -988,6 +1017,7 @@ async function adoptFrom(ops, from, live) {
       toast('Your earlier board is back.');
     },
   });
+  return true;
 }
 
 /** Shows a board that storage just saved outside dispatch(). @param {{ board: Board, rev: number, savedAt: number }} saved */

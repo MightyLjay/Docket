@@ -132,6 +132,8 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
   let inbox = [];
   let flushing = false;
   let again = false;
+  /** Whether the dialog on screen is this link's own, so it may be moved along. */
+  let flowShowing = false;
   let lastSync = 0;
 
   const supported = typeof RTCPeerConnection === 'function';
@@ -396,6 +398,8 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
 
   async function hostFlow() {
     const waiting = openDialog({ heading: 'Show a code', content: [h('p', { class: 'ai-busy' }, 'Preparing a code')] });
+    flowShowing = true;
+    waiting.then(() => { flowShowing = false; });
     let offer;
     try {
       offer = await host();
@@ -466,6 +470,8 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
       buttons: [{ label: 'Cancel', value: 'cancel' }, { label: 'Show my reply', value: 'reply', primary: true }],
       onOpen: () => input.focus(),
     });
+    flowShowing = true;
+    waiting.then(() => { flowShowing = false; });
     const form = /** @type {HTMLFormElement} */ (document.querySelector('#dialog form'));
     /** @param {SubmitEvent} event */
     const onSubmit = (event) => {
@@ -506,7 +512,9 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
 
   /** Called by the owner when the state changes, to move the dialog along. */
   function updateDialog() {
-    if (!dialogOpen()) return;
+    // Another dialog (such as a question about a different board) may have
+    // taken the screen; that one is never rewritten.
+    if (!flowShowing || !dialogOpen()) return;
     if (state === 'open' && (role === 'host' || role === 'join')) {
       setDialogContent([h('p', { role: 'status' }, `Linked to ${peer || 'the other device'}. Changes on either one now appear on the other while both stay open.`)]);
       setDialogButtons([{ label: 'Done', value: 'ok', primary: true }]);

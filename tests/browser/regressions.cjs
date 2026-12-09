@@ -186,7 +186,9 @@ async function openHood(page) {
     await addCard(a, 'Sent while E decides');
     await settle(e, 800);
     check('nothing from A lands on E before it decides', !(await titles(e)).includes('Sent while E decides'));
-    await e.click('#dialog button[value="ok"]');
+    const buttons = await e.locator('#dialog .dialog__actions button').allTextContents();
+    check('the question stays on screen as changes arrive', (await e.locator('#dialog-title').textContent()) === 'Different boards' && buttons.includes('Replace this board'), buttons.join(' | '));
+    await e.click('#dialog button:has-text("Replace this board")');
     await e.waitForFunction(() => [...document.querySelectorAll('.card__title')].some((t) => t.textContent === 'Sent while E decides'), null, { timeout: 8000 });
     check('taking A\'s board takes what arrived meanwhile too', true);
     check('E\'s old card is gone', !(await titles(e)).includes('Foreign card'));
@@ -198,6 +200,39 @@ async function openHood(page) {
     check('both show the same board', (await boardOf(a)) === (await boardOf(e)), `${await boardOf(a)} || ${await boardOf(e)}`);
     check('E cannot undo into its old board', await e.locator('#undo').isDisabled());
     await context.close();
+  });
+
+  await step('undo after a merge brings back the other device\'s card', async () => {
+    const { context: c1, page: p } = await newDevice('P');
+    const { context: c2, page: q } = await newDevice('Q');
+    // P makes changes first, so its delete has a higher clock than Q's add.
+    await addCard(p, 'P one');
+    await addCard(p, 'P two');
+    await p.locator('.column').nth(1).locator('.column__menu-button').click();
+    await p.locator('.column').nth(1).locator('[data-command="delete"]').click();
+    await settle(p, 300);
+    // Meanwhile Q adds a card to that column.
+    await q.locator('.column').nth(1).locator('.add-card').click();
+    await q.keyboard.type('Added on Q');
+    await q.keyboard.press('Enter');
+    await q.keyboard.press('Escape');
+    await settle(q, 300);
+    await openHood(q);
+    const [download] = await Promise.all([q.waitForEvent('download'), q.click('[data-action="sync-save"]')]);
+    const path = `${out}/q-sync.json`;
+    await download.saveAs(path);
+    await openHood(p);
+    await p.setInputFiles('#hood input[data-file="sync"]', path);
+    await settle(p, 500);
+    await p.click('#hood [data-action="close"]');
+    check('after the merge the column is gone, with Q\'s card', !(await titles(p)).includes('Added on Q'));
+    await p.locator('.card__body').first().focus();
+    await p.keyboard.press('Control+z');
+    await settle(p, 500);
+    const doing = await p.evaluate(() => [...document.querySelectorAll('.column')][1]?.textContent || '');
+    check('undoing the delete brings back the column and Q\'s card', doing.includes('Open Under the hood') && doing.includes('Added on Q'), doing.slice(0, 120));
+    await c1.close();
+    await c2.close();
   });
 
   await step('a share link that would expand enormously', async () => {
