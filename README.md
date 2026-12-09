@@ -21,7 +21,7 @@ npm start
 
 Then open http://localhost:8000/. Use the server rather than opening `index.html` as a file: a service worker only runs on `localhost` or HTTPS, so offline support needs one.
 
-To publish it, switch on GitHub Pages for this repository: in Settings, open Pages, choose "Deploy from a branch", then pick `main` and `/ (root)`. Docket is then served at `https://mightyljay.github.io/Docket/` within a few minutes. Every path in it is relative, so it runs from that sub-folder as it is.
+It is live at https://mightyljay.github.io/Docket/, published by GitHub Pages from the `gh-pages` branch: push to that branch and the site updates within a minute or two. A `.nojekyll` file tells Pages to serve the files as they are. Every path in Docket is relative, so it runs from the `/Docket/` sub-folder as it is.
 
 The sample cards are a short tour:
 
