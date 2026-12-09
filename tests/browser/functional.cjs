@@ -5,6 +5,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [,, url, out] = process.argv;
+// The cache is named after VERSION in sw.js, which changes with every release.
+const cacheName = `docket-${fs.readFileSync(require('path').join(__dirname, '../../sw.js'), 'utf8').match(/const VERSION = '([^']+)'/)[1]}`;
 
 const results = [];
 const problems = [];
@@ -308,7 +310,7 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     check('Where', facts.where === 'IndexedDB, in this browser only', facts.where);
     check('Board', /cards in 4 columns, revision \d+/.test(facts.board), facts.board);
     check('Worker', facts.worker === 'Active. This page loads with no connection.', facts.worker);
-    check('Cache', /^30 files, .* in cache “docket-v3”$/.test(facts.cache), facts.cache);
+    check('Cache', facts.cache.startsWith('30 files, ') && facts.cache.endsWith(` in cache “${cacheName}”`), facts.cache);
     check('Usage', /used by this site/.test(facts.usage), facts.usage);
     check('Journal size', /changes kept on this device/.test(facts['journal-size']), facts['journal-size']);
     await a.screenshot({ path: `${out}/hood-open.png` });

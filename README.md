@@ -21,7 +21,7 @@ npm start
 
 Then open http://localhost:8000/. Use the server rather than opening `index.html` as a file: a service worker only runs on `localhost` or HTTPS, so offline support needs one.
 
-It is live at https://mightyljay.github.io/Docket/, published by GitHub Pages from the `gh-pages` branch: push to that branch and the site updates within a minute or two. A `.nojekyll` file tells Pages to serve the files as they are. Every path in Docket is relative, so it runs from the `/Docket/` sub-folder as it is.
+It is live at https://mightyljay.github.io/Docket/, published by GitHub Pages from the `gh-pages` branch. Don't push to that branch by hand: push to `main`, and once the tests pass, CI publishes it to `gh-pages` and the site updates within a minute or two (see [Continuous integration](#continuous-integration)). A `.nojekyll` file tells Pages to serve the files as they are. Every path in Docket is relative, so it runs from the `/Docket/` sub-folder as it is.
 
 The sample cards are a short tour:
 
@@ -110,7 +110,7 @@ Every history starts with the same first operation, the sample board, so two dev
 
 The service worker caches the files listed in `FILES` in `sw.js`, in a cache named after `VERSION`. When you change any of them, bump `VERSION` (for example to `'v2'`). Visitors then get the new files in the background and Docket offers a Reload button; the new version takes over only when they choose it. While developing, tick "Update on reload" in your browser's developer tools (Application, then Service workers) instead of bumping the version each time.
 
-`npm test` fails if a file the app loads is missing from `FILES`, or if `FILES` names a file that does not exist.
+`npm test` fails if a file the app loads is missing from `FILES`, or if `FILES` names a file that does not exist. `node scripts/check-cache-version.js origin/gh-pages` fails if a file in `FILES` differs from what is live but `VERSION` does not, and CI runs it before every deploy.
 
 ## The assistant and your data
 
@@ -155,6 +155,10 @@ npm run test:browser
 - `a11y.cjs`: axe-core in light and dark, at 1280 and 375 px wide, on the board and with the editor, a column menu, each panel, the link dialog, the time bar and a message open: 36 states in all.
 
 The functional, touch, feature and regression suites also fail on any console error or warning. Screenshots and exported files from the run are kept in a temporary folder, printed at the end.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: the unit tests, the cache version check and all five browser suites in Chromium. When a push to `main` passes, the workflow pushes that commit to `gh-pages`, which publishes it. The push is never forced, so if `gh-pages` has commits that `main` lacks, the deploy fails instead of discarding them.
 
 ## Design
 

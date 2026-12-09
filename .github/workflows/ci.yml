@@ -1,0 +1,66 @@
+# Tests every push and pull request. A push to main that passes is then
+# published to the gh-pages branch, which GitHub Pages serves.
+name: CI
+
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      # Returning visitors only fetch new files when VERSION in sw.js changes,
+      # so compare with what is live on gh-pages now.
+      - name: Check the service worker cache version
+        run: |
+          git fetch --no-tags --depth=1 origin gh-pages:refs/remotes/origin/gh-pages || true
+          node scripts/check-cache-version.js origin/gh-pages
+
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:browser
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A plain push, not a forced one: if gh-pages has commits main lacks,
+      # this fails rather than throwing them away.
+      - name: Publish to gh-pages
+        run: git push origin HEAD:refs/heads/gh-pages
