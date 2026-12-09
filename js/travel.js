@@ -41,6 +41,10 @@ export function createTravel({ bar, getOps, device, onShow, onRestore, onExit, s
   let shown = null;
   let timer = 0;
   let announceTimer = 0;
+  // Messages rise above the bar while it is open, so they never cover the slider.
+  const sizer = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(() => document.documentElement.style.setProperty('--travel-space', `${bar.offsetHeight}px`))
+    : null;
 
   async function start() {
     if (active) {
@@ -51,6 +55,8 @@ export function createTravel({ bar, getOps, device, onShow, onRestore, onExit, s
     line = timeline(ops);
     active = true;
     bar.hidden = false;
+    document.documentElement.style.setProperty('--travel-space', `${bar.offsetHeight}px`);
+    sizer?.observe(bar);
     document.documentElement.classList.add('is-travelling');
     range.min = '1';
     range.max = String(line.length);
@@ -68,6 +74,7 @@ export function createTravel({ bar, getOps, device, onShow, onRestore, onExit, s
     line = null;
     shown = null;
     bar.hidden = true;
+    sizer?.disconnect();
     document.documentElement.classList.remove('is-travelling');
     onShow(null);
     if (restoreFocus) onExit();

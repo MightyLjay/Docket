@@ -131,7 +131,7 @@ export function createView({ root, switcher, handlers }) {
       h('div', { class: 'column__foot' }, addCard),
     );
 
-    menuButton.addEventListener('click', () => toggleMenu(id, menu.hidden));
+    menuButton.addEventListener('click', () => toggleMenu(id, Boolean(menu.hidden)));
     menu.addEventListener('click', (event) => {
       const item = /** @type {HTMLElement} */ (event.target).closest('[data-command]');
       if (!(item instanceof HTMLButtonElement) || item.disabled) return;

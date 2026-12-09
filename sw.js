@@ -5,7 +5,7 @@
    the new set in the background, and the page offers a reload once it is
    ready. Old caches are removed when the new version takes over. */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `docket-${VERSION}`;
 const FILES = [
   './',

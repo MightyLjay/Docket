@@ -977,7 +977,8 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
   text-align: left;
 }
 .waiting button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.waiting__days { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.waiting button > :first-child { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; }
+.waiting__days { flex: 0 1 auto; max-width: 45%; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 
 /* ---------- Time travel ---------- */
 
@@ -1006,7 +1007,9 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .travel__range { flex: 1; min-width: 80px; height: 40px; accent-color: var(--yellow); }
 .button--band { background: transparent; border-color: var(--band-line); color: var(--band-ink); }
 .button--band:hover { background: var(--board-2); }
-.is-travelling .board { padding-bottom: 140px; }
+.is-travelling .board { padding-bottom: calc(var(--travel-space, 140px) + 32px); }
+.is-travelling .hood { padding-bottom: calc(var(--travel-space, 140px) + 48px); }
+.is-travelling .toasts { bottom: calc(var(--travel-space, 140px) + max(16px, env(safe-area-inset-bottom)) + 12px); }
 .is-travelling .add-card,
 .is-travelling .board__add,
 .is-travelling .column__menu-button,
@@ -1228,3 +1231,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 @media (min-width: 960px) and (max-width: 1099px) {
   .search__input { width: 140px; }
 }
+
+/* Long words without spaces (a pasted link as a column name) wrap rather
+   than spill out of the panels. */
+.hood h3, .legend li, .bars__name, .stat dt, .ai-card { overflow-wrap: anywhere; }

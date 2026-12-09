@@ -128,8 +128,27 @@ test('renaming and replacing the board reverse cleanly', () => {
   roundTrip(b, { type: 'board/rename', title: 'Job search' });
   const other = sampleBoard(() => Math.random().toString(36).slice(2), 1);
   const replaced = apply(b, { type: 'board/replace', board: other, reason: 'import' });
-  assert.equal(replaced.board, other);
-  assert.equal(apply(replaced.board, replaced.inverse).board, b);
+  assert.deepEqual(replaced.board, other);
+  assert.deepEqual(apply(replaced.board, replaced.inverse).board, b);
+});
+
+test('actions from outside cannot reach Object.prototype or smuggle bad data', () => {
+  const b = board();
+  const col = b.columns[0].id;
+  for (const id of ['__proto__', 'constructor', 'toString', 'has space', '']) {
+    assert.equal(apply(b, { type: 'card/add', card: { id, title: 'x' }, columnId: col }).changed, false, id);
+    assert.equal(apply(b, { type: 'card/delete', cardId: id }).changed, false, id);
+  }
+  assert.equal(apply(b, { type: 'board/replace', board: { columns: 'nope', cards: {} } }).changed, false);
+  assert.equal(apply(b, { type: 'card/add', card: { id: 'ok', title: { toString: 1 } }, columnId: col }).changed, false);
+  const added = apply(b, { type: 'column/add', column: { id: 'c9', title: 'New' }, cards: [{ id: '__proto__', title: 'bad' }, { id: 'good', title: '  Good  ', notes: 7 }] });
+  assert.deepEqual(added.board.columns.at(-1).cardIds, ['good']);
+  assert.equal(added.board.cards.good.title, 'Good');
+  assert.equal(added.board.cards.good.notes, '');
+  // A huge title is cut before any slow work.
+  const start = Date.now();
+  assert.equal(apply(b, { type: 'card/add', card: { id: 'big', title: 'x'.repeat(5e7) }, columnId: col }).board.cards.big.title.length, LIMITS.cardTitle);
+  assert.ok(Date.now() - start < 500);
 });
 
 test('unknown actions change nothing', () => {

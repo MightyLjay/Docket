@@ -308,7 +308,7 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     check('Where', facts.where === 'IndexedDB, in this browser only', facts.where);
     check('Board', /cards in 4 columns, revision \d+/.test(facts.board), facts.board);
     check('Worker', facts.worker === 'Active. This page loads with no connection.', facts.worker);
-    check('Cache', /^30 files, .* in cache “docket-v2”$/.test(facts.cache), facts.cache);
+    check('Cache', /^30 files, .* in cache “docket-v3”$/.test(facts.cache), facts.cache);
     check('Usage', /used by this site/.test(facts.usage), facts.usage);
     check('Journal size', /changes kept on this device/.test(facts['journal-size']), facts['journal-size']);
     await a.screenshot({ path: `${out}/hood-open.png` });

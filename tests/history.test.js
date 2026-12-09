@@ -180,3 +180,24 @@ test('a live update with only new operations counts as related', () => {
   assert.equal(rootOf([{ id: 'AAAA:5', clock: 5, device: 'AAAA', action: { type: 'board/rename', title: 'x' } }]), '');
   assert.equal(rootOf([{ id: 'AAAA:5', clock: 5, device: 'AAAA', action: { type: 'board/rename', title: 'x' } }, genesisOp()]), genesisOp().id);
 });
+
+test('a merge applied on top of the current board matches a full replay', () => {
+  for (const seed of [11, 12, 13, 14]) {
+    const random = seeded(seed);
+    const a = device('A');
+    const b = device('B');
+    let ids = 0;
+    for (let round = 0; round < 10; round++) {
+      // Sometimes only one side changes (a live update), sometimes both.
+      for (let i = 0; i < 6; i++) {
+        const who = round % 3 === 0 && random() < 0.5 ? a : b;
+        const action = randomAction(who.board, random, () => `${who.name}${++ids}`, 1000 + ids);
+        if (action) who.commit(action);
+      }
+      const fast = mergeOps(a.ops, b.ops, a.board);
+      assert.deepEqual(fast.board, replay(fast.ops), `seed ${seed}, round ${round}`);
+      a.receive(b.ops);
+      b.receive(a.ops);
+    }
+  }
+});

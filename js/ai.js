@@ -60,6 +60,8 @@ export function createAI() {
   /** @type {DeviceState} */
   let device = deviceApi() ? 'unavailable' : 'unsupported';
   let progress = 0;
+  /** @type {null | ((fraction: number) => void)} */
+  let onProgress = null;
 
   async function check() {
     const api = deviceApi();
@@ -88,7 +90,7 @@ export function createAI() {
    * @param {{ schema?: object, signal?: AbortSignal, maxTokens?: number }} [options]
    * @returns {Promise<string>}
    */
-  async function run(prompt, { schema, signal, maxTokens = 2000 } = {}) {
+  async function run(prompt, { schema, signal, maxTokens = 8000 } = {}) {
     const using = engine();
     if (using === 'device') return runOnDevice(prompt, schema, signal);
     if (using === 'claude') return runClaude(prompt, schema, signal, maxTokens);
@@ -110,7 +112,8 @@ export function createAI() {
       monitor(/** @type {any} */ m) {
         m.addEventListener('downloadprogress', (/** @type {any} */ e) => {
           device = 'downloading';
-          progress = Number(e.loaded) || 0;
+          progress = Math.max(0, Math.min(1, Number(e.loaded) || 0));
+          onProgress?.(progress);
         });
       },
     });
@@ -168,6 +171,9 @@ export function createAI() {
       throw new Error(`Claude returned an error (${response.status})${detail}`);
     }
     if (data?.stop_reason === 'refusal') throw new Error('Claude declined to answer that.');
+    // The answer ran out of room before it was finished; a cut-off JSON
+    // answer cannot be used, and a cut-off sentence would mislead.
+    if (data?.stop_reason === 'max_tokens') throw new Error('Claude’s answer was too long and was cut off. Try with less text.');
     const text = (data?.content || []).filter((/** @type {any} */ b) => b.type === 'text').map((/** @type {any} */ b) => b.text).join('');
     if (!text) throw new Error('Claude sent an empty answer.');
     return text;
@@ -182,13 +188,24 @@ export function createAI() {
    */
   async function json(prompt, schema, signal) {
     const text = await run(prompt, { schema, signal });
+    const unexpected = () => new Error('The answer was not in the expected form. Try again.');
+    /** @param {string} raw */
+    const parse = (raw) => {
+      const value = JSON.parse(raw);
+      if (!value || typeof value !== 'object') throw unexpected();
+      return value;
+    };
     try {
-      return JSON.parse(text);
+      return parse(text);
     } catch {
       // A model without strict output may wrap the JSON in prose.
       const match = /\{[\s\S]*\}/.exec(text);
-      if (match) return JSON.parse(match[0]);
-      throw new Error('The answer was not in the expected form. Try again.');
+      try {
+        if (match) return parse(match[0]);
+      } catch {
+        // Fall through to the friendly message.
+      }
+      throw unexpected();
     }
   }
 
@@ -209,6 +226,10 @@ export function createAI() {
     },
     device: () => device,
     progress: () => progress,
+    /** Called as the browser downloads its model, with 0 to 1. @param {(fraction: number) => void} fn */
+    onProgress(fn) {
+      onProgress = fn;
+    },
 
     /**
      * Breaks a card into a short checklist of next steps.
@@ -262,7 +283,7 @@ export function createAI() {
     async ask(question, context, signal) {
       const text = await run(
         `Answer the question about this kanban board in at most 120 words of plain text, with no markdown headings. Refer to cards by their titles.\n\n<board>\n${context}\n</board>\n\nQuestion: ${question}`,
-        { signal, maxTokens: 1200 },
+        { signal, maxTokens: 4000 },
       );
       return text.replace(/\*\*(.+?)\*\*/g, '$1').trim();
     },

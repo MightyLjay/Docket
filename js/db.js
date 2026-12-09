@@ -501,13 +501,15 @@ function mergeHistories(saved, local, remote, meta, clock) {
     return { changed: false, added: [], ops: local, board: saved.board, rev: saved.rev, savedAt: saved.savedAt, clock, entry: null,
       value: { ...saved, changed: false, related: false, incoming: 0, outgoing: [], entry: null } };
   }
-  const merged = mergeOps(local, valid);
+  const merged = mergeOps(local, valid, saved.board);
   const nextClock = Math.max(clock, ...merged.incoming.map((op) => op.clock));
   if (!merged.incoming.length) {
     return { changed: false, added: [], ops: local, board: saved.board, rev: saved.rev, savedAt: saved.savedAt, clock, entry: null,
       value: { ...saved, changed: false, related: true, incoming: 0, outgoing: merged.outgoing, entry: null } };
   }
-  const board = validateBoard(merged.board);
+  // Stored exactly as replayed, so every device holding these operations
+  // shows the same board. apply() has already checked every step.
+  const board = merged.board;
   const rev = saved.rev + 1;
   const savedAt = Date.now();
   /** @type {Entry} */
@@ -527,7 +529,8 @@ function adoptHistory(saved, remote, meta) {
   const ops = (Array.isArray(remote) ? remote.filter(isOp) : []).sort(compareOps);
   if (!ops.length) throw new Error('The other device sent no history.');
   const merged = mergeOps([], ops);
-  const board = validateBoard(merged.board);
+  const board = merged.board;
+  if (!board.columns.length) throw new Error('The other device’s history does not make a board.');
   const rev = saved.rev + 1;
   const savedAt = Date.now();
   const clock = Math.max(0, ...ops.map((op) => op.clock));

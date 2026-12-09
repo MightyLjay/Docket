@@ -11,16 +11,38 @@ const title = /** @type {HTMLElement} */ (dialog.querySelector('.dialog__title')
 const body = /** @type {HTMLElement} */ (dialog.querySelector('.dialog__body'));
 const actions = /** @type {HTMLElement} */ (dialog.querySelector('.dialog__actions'));
 
+const form = /** @type {HTMLFormElement} */ (dialog.querySelector('form'));
+
 /** @type {null | ((value: string) => void)} */
 let settle = null;
 /** @type {Element | null} */
 let returnTo = null;
+/** Close events still to come from dialogs that another one replaced. */
+let staleCloses = 0;
 
 dialog.addEventListener('close', () => {
+  if (staleCloses > 0) {
+    staleCloses--;
+    return;
+  }
   const done = settle;
   settle = null;
   done?.(dialog.returnValue || 'cancel');
   if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+});
+
+// The close tool is not a submit button, so Enter in a field never picks it.
+dialog.querySelector('[data-dialog-close]')?.addEventListener('click', () => closeDialog('cancel'));
+
+// Enter in a one-line field means the dialog's main action, not the first
+// button in the form (usually Cancel).
+form.addEventListener('keydown', (event) => {
+  const target = /** @type {HTMLElement} */ (event.target);
+  if (event.key !== 'Enter' || event.isComposing || !(target instanceof HTMLInputElement)) return;
+  const primary = /** @type {HTMLButtonElement | null} */ (actions.querySelector('.button--primary, .button--danger'));
+  if (!primary) return;
+  event.preventDefault();
+  form.requestSubmit(primary);
 });
 
 /**
@@ -35,8 +57,17 @@ dialog.addEventListener('close', () => {
  * @returns {Promise<string>}
  */
 export function openDialog({ heading, content, buttons = [], onOpen }) {
-  if (dialog.open) closeDialog('cancel');
-  returnTo = document.activeElement;
+  if (dialog.open) {
+    // The dialog already open gives way: its caller hears 'cancel' now, and
+    // the close event that follows is not mistaken for this one's answer.
+    const previous = settle;
+    settle = null;
+    staleCloses++;
+    dialog.close('cancel');
+    previous?.('cancel');
+  } else {
+    returnTo = document.activeElement;
+  }
   title.textContent = heading;
   body.replaceChildren(...content);
   actions.replaceChildren(...buttons.map((b) => h('button', {
@@ -87,7 +118,6 @@ export async function askPassphrase({ heading, intro, confirm = false, action })
     ...(confirm ? [h('label', { class: 'editor__label', for: 'pass-2' }, 'Type it again'), second] : []),
     error,
   ];
-  const form = /** @type {HTMLFormElement} */ (dialog.querySelector('form'));
   /** @param {SubmitEvent} event */
   const check = (event) => {
     const submitter = /** @type {HTMLButtonElement | null} */ (event.submitter);

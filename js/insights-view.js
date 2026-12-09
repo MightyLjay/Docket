@@ -84,6 +84,7 @@ function stat(label, value, unit) {
 
 /** @param {number} days */
 function formatDays(days) {
+  if (days * 1440 < 0.5) return { value: 'under 1', unit: 'min' };
   if (days < 1 / 24) {
     const mins = Math.max(1, Math.round(days * 1440));
     return { value: String(mins), unit: mins === 1 ? 'min' : 'mins' };
@@ -129,7 +130,8 @@ function columnChart(data) {
     svg.append(hit);
     if (bar) svg.append(bar);
     hit.addEventListener('pointerenter', () => showTip(wrap, tip, [h('strong', {}, `${d.count} finished`), weekday.format(d.day)], (x + barW / 2) / W));
-    hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+    // A touch leaves as soon as the finger lifts; keep its tooltip until the next tap.
+    hit.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') tip.hidden = true; });
     if (i === peak && d.count) svg.append(svgText(String(d.count), x + barW / 2, y(d.count) - 4, 'middle', 'chart__value'));
     if (i === 0 || i === data.length - 1 || i === Math.floor(data.length / 2)) {
       svg.append(svgText(day.format(d.day), x + barW / 2, H - 6, i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'));
@@ -197,7 +199,11 @@ function flowChart(data) {
       ...names.map((name, s) => h('div', { class: 'chart__tip-row' }, h('span', { class: 'chart__key', style: `background: var(--series-${s + 1})` }), h('b', {}, String(rows[i][s])), name)).reverse(),
     ], x(i) / W);
   });
-  hit.addEventListener('pointerleave', () => {
+  hit.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'mouse') hit.dispatchEvent(new PointerEvent('pointermove', event));
+  });
+  hit.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'mouse') return;
     tip.hidden = true;
     cross.setAttribute('visibility', 'hidden');
   });

@@ -30,7 +30,10 @@ export const LIMITS = Object.freeze({
  * @returns {Result}
  */
 export function apply(board, action) {
-  switch (action && action.type) {
+  // Actions can come from another device or a file, so ids are checked here
+  // as well as where they are made.
+  if (!action || typeof action !== 'object' || !idsAreValid(action)) return unchanged(board);
+  switch (action.type) {
     case 'card/add': return addCard(board, action);
     case 'card/edit': return editCard(board, action);
     case 'card/move': return moveCard(board, action);
@@ -46,6 +49,16 @@ export function apply(board, action) {
   }
 }
 
+/** @param {any} action */
+function idsAreValid(action) {
+  for (const key of ['cardId', 'columnId', 'toColumnId']) {
+    if (action[key] !== undefined && !isId(action[key])) return false;
+  }
+  if (action.card !== undefined && !(action.card && isId(action.card.id))) return false;
+  if (action.column !== undefined && !(action.column && isId(action.column.id))) return false;
+  return true;
+}
+
 /** @param {Board} board @returns {Result} */
 function unchanged(board) {
   return { board, inverse: null, changed: false };
@@ -56,7 +69,7 @@ function unchanged(board) {
 /** @param {Board} board @param {Action} action @returns {Result} */
 function addCard(board, { card, columnId, index, at }) {
   const column = board.columns.find((c) => c.id === columnId);
-  if (!column || !card || typeof card.id !== 'string' || board.cards[card.id]) return unchanged(board);
+  if (!column || !card || Object.hasOwn(board.cards, card.id)) return unchanged(board);
   if (Object.keys(board.cards).length >= LIMITS.cards) return unchanged(board);
   const title = cleanLine(card.title, LIMITS.cardTitle);
   if (!title) return unchanged(board);
@@ -164,17 +177,27 @@ function deleteCard(board, { cardId }) {
 
 /** @param {Board} board @param {Action} action @returns {Result} */
 function addColumn(board, { column, index, cards = [] }) {
-  if (!column || typeof column.id !== 'string') return unchanged(board);
+  if (!column) return unchanged(board);
   if (board.columns.length >= LIMITS.columns) return unchanged(board);
   if (board.columns.some((c) => c.id === column.id)) return unchanged(board);
   const title = cleanLine(column.title, LIMITS.columnTitle) || 'Untitled';
   const nextCards = { ...board.cards };
+  let count = Object.keys(nextCards).length;
   /** @type {string[]} */
   const cardIds = [];
-  for (const card of cards) {
-    if (!card || typeof card.id !== 'string' || nextCards[card.id]) continue;
-    nextCards[card.id] = { ...card };
+  for (const card of Array.isArray(cards) ? cards : []) {
+    if (!card || !isId(card.id) || Object.hasOwn(nextCards, card.id) || count >= LIMITS.cards) continue;
+    const cardTitle = cleanLine(card.title, LIMITS.cardTitle);
+    if (!cardTitle) continue;
+    nextCards[card.id] = {
+      id: card.id,
+      title: cardTitle,
+      notes: cleanText(card.notes, LIMITS.notes),
+      createdAt: finite(card.createdAt, 0),
+      updatedAt: finite(card.updatedAt, 0),
+    };
     cardIds.push(card.id);
+    count++;
   }
   return {
     board: {
@@ -249,8 +272,14 @@ function renameBoard(board, { title }) {
 /** @param {Board} board @param {Action} action @returns {Result} */
 function replaceBoard(board, action) {
   if (!action.board || action.board === board) return unchanged(board);
+  let next;
+  try {
+    next = validateBoard(action.board, action.at ?? 0);
+  } catch {
+    return unchanged(board);
+  }
   return {
-    board: action.board,
+    board: next,
     inverse: { type: 'board/replace', board, reason: 'restore' },
     changed: true,
   };
@@ -600,7 +629,8 @@ export function sampleBoard(makeId, now = Date.now()) {
  * @returns {value is string}
  */
 export function isId(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+  // Names like __proto__ or constructor would reach Object.prototype.
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value) && !(value in Object.prototype);
 }
 
 /**
@@ -627,13 +657,14 @@ function sameList(a, b) {
 
 /** @param {unknown} value @param {number} max */
 export function cleanLine(value, max) {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  // Cut long input before the work below, so a huge value costs nothing.
+  const text = (typeof value === 'string' ? value.slice(0, max * 4) : typeof value === 'number' ? String(value) : '').replace(/\s+/g, ' ').trim();
   return Array.from(text).slice(0, max).join('').trim();
 }
 
 /** @param {unknown} value @param {number} max */
 export function cleanText(value, max) {
-  const text = String(value ?? '').replace(/\r\n?/g, '\n').trim();
+  const text = (typeof value === 'string' ? value.slice(0, max * 2 + 2) : '').replace(/\r\n?/g, '\n').trim();
   return Array.from(text).slice(0, max).join('').trim();
 }
 

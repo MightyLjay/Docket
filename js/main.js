@@ -9,13 +9,13 @@
  */
 import { apply, replaceSteps, sampleBoard, sampleIds, validateBoard, exportBoard, cardCount, plural, cleanLine, LIMITS } from './store.js';
 import { openStorage } from './db.js';
-import { insights, isOp } from './history.js';
+import { insights, isOp, replay, rootOf } from './history.js';
 import { createTravel } from './travel.js';
 import { renderInsights } from './insights-view.js';
 import { createPanel } from './panel.js';
 import { createLink } from './devices.js';
-import { shareLink, readShareHash, encrypt, decrypt, isEncrypted, createFileSave, LINK_LIMIT } from './share.js';
-import { askPassphrase, confirmDialog, openDialog } from './dialog.js';
+import { shareLink, readShareHash, encrypt, decrypt, isEncrypted, WrongPassphrase, createFileSave, LINK_LIMIT } from './share.js';
+import { askPassphrase, confirmDialog, openDialog, dialogOpen } from './dialog.js';
 import { createAI } from './ai.js';
 import { createAssistant } from './assistant.js';
 import { createSync } from './sync.js';
@@ -27,7 +27,7 @@ import { registerWorker } from './offline.js';
 
 /** @typedef {import('./store.js').Board} Board */
 /** @typedef {import('./store.js').Action} Action */
-/** @typedef {{ action: Action, label: string }} HistoryItem */
+/** @typedef {{ action: Action, label: string, opId?: string }} HistoryItem */
 
 const HISTORY_LIMIT = 100;
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -181,7 +181,7 @@ const travel = createTravel({
 const link = createLink({
   identity: () => storage.identity(),
   getOps: () => storage.ops(),
-  onOps: (ops, from, role) => mergeFrom(ops, from, { live: true, role }),
+  onOps: (ops, from, role, root) => mergeFrom(ops, from, { live: true, role, root }),
   onState: () => {
     link.updateDialog();
     hood.refresh();
@@ -201,9 +201,15 @@ const historyPanel = createPanel({
   beforeOpen: () => closePanels('history'),
   onOpen: () => refreshInsights(),
 });
+/** Opens the time bar, saving any card being edited first. */
+function startTravel() {
+  view.closeEditor({ focus: false });
+  travel.start();
+}
+
 els.history.querySelector('[data-action="travel"]')?.addEventListener('click', () => {
   historyPanel.setOpen(false, { focus: false });
-  travel.start();
+  startTravel();
 });
 
 const assistantPanel = createPanel({
@@ -321,9 +327,9 @@ async function dispatch(action, { via = 'edit', label = '' } = {}) {
     const entry = result.entry;
     const text = label || (entry ? [entry.verb, entry.subject ? `“${entry.subject}”` : '', entry.detail].filter(Boolean).join(' ') : 'change');
     if (via === 'undo') {
-      state.redo.push({ action: result.inverse, label: text });
+      state.redo.push({ action: result.inverse, label: text, opId: result.op?.id });
     } else {
-      state.undo.push({ action: result.inverse, label: text });
+      state.undo.push({ action: result.inverse, label: text, opId: result.op?.id });
       if (state.undo.length > HISTORY_LIMIT) state.undo.shift();
       if (via === 'edit') state.redo.length = 0;
     }
@@ -349,27 +355,53 @@ function afterChange() {
   if (travel.active()) travel.refresh();
 }
 
+/**
+ * The action that reverses a saved change. Normally the inverse kept when it
+ * was made; but if changes from another device have since been merged in
+ * before or around it, the inverse is worked out again from the log, so
+ * undoing a deleted column also brings back a card added to it elsewhere.
+ * @param {{ action: any, opId?: string }} item
+ */
+async function reverseOf(item) {
+  if (!item.opId) return item.action;
+  const ops = await storage.ops().catch(() => []);
+  const index = ops.findIndex((op) => op.id === item.opId);
+  if (index < 0 || !ops.slice(index + 1).some((op) => op.device !== me.device)) return item.action;
+  const result = apply(replay(ops, index), ops[index].action);
+  return result.changed ? result.inverse : null;
+}
+
 async function undo() {
   if (drag.active()) return;
+  if (travel.active()) {
+    toast('You are looking at the past. Choose Back to now to undo.');
+    return;
+  }
   const item = state.undo.pop();
   if (!item) {
     speak('Nothing to undo.');
     return;
   }
-  const result = await dispatch(item.action, { via: 'undo', label: item.label });
-  speak(result?.changed ? `Undone: ${item.label}.` : `Could not undo ${item.label}: it was already changed in another tab.`);
+  const action = await reverseOf(item);
+  const result = action ? await dispatch(action, { via: 'undo', label: item.label }) : null;
+  speak(result?.changed ? `Undone: ${item.label}.` : `Could not undo ${item.label}: it was already changed in another tab or on another device.`);
   updateChrome();
 }
 
 async function redo() {
   if (drag.active()) return;
+  if (travel.active()) {
+    toast('You are looking at the past. Choose Back to now to redo.');
+    return;
+  }
   const item = state.redo.pop();
   if (!item) {
     speak('Nothing to redo.');
     return;
   }
-  const result = await dispatch(item.action, { via: 'redo', label: item.label });
-  speak(result?.changed ? `Redone: ${item.label}.` : `Could not redo ${item.label}: it was already changed in another tab.`);
+  const action = await reverseOf(item);
+  const result = action ? await dispatch(action, { via: 'redo', label: item.label }) : null;
+  speak(result?.changed ? `Redone: ${item.label}.` : `Could not redo ${item.label}: it was already changed in another tab or on another device.`);
   updateChrome();
 }
 
@@ -385,6 +417,8 @@ async function reload({ remote = false, force = false } = {}) {
   state.reloadQueued = false;
   const saved = await storage.load();
   if (!saved || (!force && saved.rev === state.rev)) return;
+  // Another tab may have taken another device's board, with a new history.
+  localRoot = '';
   const editing = view.editing();
   state.board = saved.board;
   state.rev = saved.rev;
@@ -540,8 +574,10 @@ async function hoodAction(action, payload) {
 function render(options = {}) {
   const board = (travel.active() && travel.board()) || state.board;
   view.render(board, { query: state.query, animate: options.animate });
-  if (!state.renamingTitle && els.title.textContent !== state.board.title) els.title.textContent = state.board.title;
-  document.title = `${state.board.title} · Docket`;
+  // While travelling, the name is the one the board had at that point.
+  const shownTitle = (travel.active() && travel.board()?.title) || state.board.title;
+  if (!state.renamingTitle && els.title.textContent !== shownTitle) els.title.textContent = shownTitle;
+  document.title = `${shownTitle} · Docket`;
 }
 
 function updateChrome() {
@@ -748,9 +784,12 @@ function cardKeys(event) {
 /** @param {KeyboardEvent} event */
 function globalKeys(event) {
   const target = /** @type {HTMLElement} */ (event.target);
-  const typing = target.closest?.('input, textarea, select, [contenteditable="true"]');
+  // Sliders, checkboxes and the like take no text, so shortcuts still work there.
+  const typing = target.closest?.('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable="true"]');
   const mod = event.ctrlKey || event.metaKey;
   if (drag.active()) return;
+  // Nothing behind a modal dialog should react to the keyboard.
+  if (dialogOpen() || target.closest?.('dialog')) return;
 
   if (mod && !event.altKey && event.key.toLowerCase() === 'z' && !typing) {
     event.preventDefault();
@@ -778,7 +817,7 @@ function globalKeys(event) {
   } else if (event.key === 'h' || event.key === 'H') {
     event.preventDefault();
     closePanels('');
-    travel.start();
+    startTravel();
   } else if (event.key === '?') {
     event.preventDefault();
     hood.setOpen(true, { section: 'hood-keys' });
@@ -841,41 +880,66 @@ async function refreshInsights() {
  * @param {string} from
  * @param {{ live: boolean, role: 'host' | 'join' }} options
  */
-async function mergeFrom(ops, from, { live, role }) {
+/**
+ * Changes from a linked device whose board began somewhere else, held while
+ * this device asks whether to take that board. Everything that arrives
+ * meanwhile is kept here, so taking it takes all of it, and declining
+ * leaves nothing of it behind.
+ * @type {{ root: string, ops: any[] } | null}
+ */
+let foreign = null;
+/** The first operation of this device's history, cached; '' when unknown. */
+let localRoot = '';
+
+async function currentRoot() {
+  if (!localRoot) localRoot = rootOf(await storage.ops().catch(() => []));
+  return localRoot;
+}
+
+/**
+ * @param {any[]} ops
+ * @param {string} from
+ * @param {{ live: boolean, role?: 'host' | 'join', root?: string }} options
+ */
+async function mergeFrom(ops, from, { live, role, root = '' }) {
   const valid = ops.filter(isOp);
+  const theirs = root || rootOf(valid);
+  const mine = await currentRoot();
+  if (theirs && mine && theirs !== mine) {
+    // Two boards with different beginnings cannot be merged. Over a link,
+    // the device that joins decides; the one that showed the code keeps its
+    // board. A file is always this device's own choice.
+    if (live && role === 'host') return;
+    if (foreign) {
+      if (foreign.root === theirs) foreign.ops.push(...valid);
+      return;
+    }
+    foreign = { root: theirs, ops: [...valid] };
+    let replace = false;
+    try {
+      replace = await confirmDialog({
+        heading: 'Different boards',
+        text: `This device and ${from} started from different boards, so they cannot be merged. Replace the board on this device with the one from ${from}? You can undo it from the message that follows.`,
+        yes: 'Replace this board',
+        no: live ? 'Unlink' : 'Cancel',
+        danger: true,
+      });
+    } finally {
+      ops = foreign.ops;
+      foreign = null;
+    }
+    if (!replace) {
+      if (live) link.disconnect();
+      return;
+    }
+    await adoptFrom(ops, from, live);
+    return;
+  }
   let result;
   try {
     result = await storage.merge(valid, { tab, from });
   } catch (error) {
     toast(`Could not merge the changes from ${from}: ${error instanceof Error ? error.message : error}`);
-    return;
-  }
-  if (!result.related) {
-    // Two boards with different beginnings cannot be merged. The device that
-    // joins decides; the one that showed the code keeps its board.
-    if (role === 'host') return;
-    const replace = await confirmDialog({
-      heading: 'Different boards',
-      text: `This device and ${from} started from different boards, so they cannot be merged. Replace the board on this device with the one from ${from}? You can undo it from the message that follows.`,
-      yes: 'Replace this board',
-      no: live ? 'Unlink' : 'Cancel',
-      danger: true,
-    });
-    if (!replace) {
-      if (live) link.disconnect();
-      return;
-    }
-    const adopted = await storage.adopt(valid, { tab, from });
-    showSaved(adopted);
-    toast(`This device now has the board from ${from}.`, {
-      action: 'Undo',
-      onAction: async () => {
-        if (live) link.disconnect();
-        const back = await storage.adopt(adopted.previous.ops, { tab, from: 'the earlier copy on this device' });
-        showSaved(back);
-        toast('Your earlier board is back.');
-      },
-    });
     return;
   }
   if (result.changed) {
@@ -889,6 +953,41 @@ async function mergeFrom(ops, from, { live, role }) {
     // The file lacked some of this device's changes; offer the way back.
     setTimeout(() => toast(`${from} lacks ${plural(result.outgoing.length, 'change')} from this device. Save a sync file here and merge it there.`), 7200);
   }
+}
+
+/**
+ * Replaces this device's history with another one. Undo and redo are
+ * cleared, because their steps belong to the board that was replaced.
+ * @param {any[]} ops
+ * @param {string} from
+ * @param {boolean} live
+ */
+async function adoptFrom(ops, from, live) {
+  if (travel.active()) travel.stop({ restoreFocus: false });
+  let adopted;
+  try {
+    adopted = await storage.adopt(ops.filter(isOp), { tab, from });
+  } catch (error) {
+    toast(`Could not take the board from ${from}: ${error instanceof Error ? error.message : error}`);
+    if (live) link.disconnect();
+    return;
+  }
+  localRoot = '';
+  state.undo.length = 0;
+  state.redo.length = 0;
+  showSaved(adopted);
+  toast(`This device now has the board from ${from}.`, {
+    action: 'Undo',
+    onAction: async () => {
+      if (live) link.disconnect();
+      const back = await storage.adopt(adopted.previous.ops, { tab, from: 'the earlier copy on this device' });
+      localRoot = '';
+      state.undo.length = 0;
+      state.redo.length = 0;
+      showSaved(back);
+      toast('Your earlier board is back.');
+    },
+  });
 }
 
 /** Shows a board that storage just saved outside dispatch(). @param {{ board: Board, rev: number, savedAt: number }} saved */
@@ -925,7 +1024,9 @@ async function readFile(file) {
     try {
       return await decrypt(data, passphrase);
     } catch (error) {
-      toast(error instanceof Error ? error.message : String(error));
+      // Ask again only for a wrong passphrase; a damaged file never opens.
+      if (!(error instanceof WrongPassphrase)) throw error;
+      toast(error.message);
     }
   }
 }
@@ -984,6 +1085,8 @@ async function openFromHash() {
     no: 'Keep my board',
   });
   if (!open) return;
+  // Opening a shared board is a change, so it happens in the present.
+  if (travel.active()) travel.stop({ restoreFocus: false });
   const result = await dispatch({ type: 'board/replace', board, reason: 'shared' });
   if (result?.changed) toastUndo(`Opened “${board.title}”.`);
 }

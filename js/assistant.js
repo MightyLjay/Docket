@@ -34,6 +34,16 @@ export function createAssistant({ panel, ai, getBoard, getContext, addCards, onE
   /** @type {AbortController | null} */
   let running = null;
 
+  // The first use may download the browser's model, which can take minutes:
+  // show how far it has got, in steps of 10% so screen readers are not flooded.
+  let shownStep = -1;
+  ai.onProgress((fraction) => {
+    const step = Math.floor(fraction * 10);
+    if (step === shownStep) return;
+    shownStep = step;
+    for (const el of panel.querySelectorAll('.ai-busy')) el.textContent = `Downloading the model: ${step * 10}%`;
+  });
+
   /** Shows which engine runs and what leaves the device. */
   function refresh() {
     const engine = ai.engine();

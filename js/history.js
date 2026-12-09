@@ -77,8 +77,11 @@ export function rootOf(ops) {
  * side was missing and the board both sides now agree on.
  * @param {Op[]} local sorted
  * @param {Op[]} remote any order
+ * @param {Board} [current] the board `local` adds up to. When every new
+ *   operation sorts after the local ones (the usual case for a live link),
+ *   they are applied to it instead of replaying the whole history.
  */
-export function mergeOps(local, remote) {
+export function mergeOps(local, remote, current) {
   const known = new Set(local.map((op) => op.id));
   const incoming = [];
   const seen = new Set();
@@ -89,7 +92,14 @@ export function mergeOps(local, remote) {
   }
   const remoteIds = new Set(remote.filter(isOp).map((op) => op.id));
   const outgoing = local.filter((op) => !remoteIds.has(op.id));
+  incoming.sort(compareOps);
   const ops = incoming.length ? [...local, ...incoming].sort(compareOps) : local;
+  const last = local[local.length - 1];
+  if (current && incoming.length && (!last || compareOps(last, incoming[0]) < 0)) {
+    let board = current;
+    for (const op of incoming) board = apply(board, op.action).board;
+    return { ops, incoming, outgoing, board };
+  }
   return { ops, incoming, outgoing, board: replay(ops) };
 }
 

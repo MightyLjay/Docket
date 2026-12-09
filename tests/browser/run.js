@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createDocketServer } from '../../scripts/serve.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const suites = ['functional.cjs', 'touch.cjs', 'features.cjs', 'a11y.cjs'];
+const suites = ['functional.cjs', 'touch.cjs', 'features.cjs', 'regressions.cjs', 'a11y.cjs'];
 
 const server = createDocketServer();
 await new Promise((resolve) => server.listen(0, resolve));

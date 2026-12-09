@@ -13,6 +13,7 @@
  * them (see history.js) and every later change is sent as it is saved.
  */
 import { pack, unpack } from './share.js';
+import { rootOf } from './history.js';
 import { encodeQR, qrToSvg } from './qr.js';
 import { h, icon } from './view.js';
 import { openDialog, closeDialog, setDialogContent, setDialogButtons, dialogOpen } from './dialog.js';
@@ -22,6 +23,8 @@ import { openDialog, closeDialog, setDialogContent, setDialogButtons, dialogOpen
 
 const PREFIX = 'DK1';
 const PIECE = 16000;
+/** Above this much unsent data, sending waits for the channel to drain. */
+const BUFFER_HIGH = 4 * 1024 * 1024;
 const GATHER_MS = 4000;
 const CONNECT_MS = 45000;
 
@@ -103,7 +106,7 @@ export async function decodeSignal(text) {
  * @param {{
  *   identity: () => Promise<{ device: string }>,
  *   getOps: () => Promise<Op[]>,
- *   onOps: (ops: Op[], from: string, role: 'host' | 'join') => Promise<void>,
+ *   onOps: (ops: Op[], from: string, role: 'host' | 'join', root: string) => Promise<void>,
  *   onState: () => void,
  *   pageUrl: () => string,
  * }} options
@@ -122,8 +125,9 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
   let connectTimer = 0;
   /** Ids the other device is known to hold. @type {Set<string>} */
   const known = new Set();
-  /** @type {string[]} */
-  let pieces = [];
+  /** Pieces of messages still arriving, by message id. @type {Map<string, string[]>} */
+  let pieces = new Map();
+  let messageId = 0;
   /** @type {Op[]} */
   let inbox = [];
   let flushing = false;
@@ -146,7 +150,7 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     channel = null;
     pc = null;
     known.clear();
-    pieces = [];
+    pieces = new Map();
     inbox = [];
   }
 
@@ -158,6 +162,13 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
       if (connection.connectionState === 'failed') setState('failed', 'The connection failed. Both devices need to be on the same network, with Docket open.');
       if (connection.connectionState === 'disconnected' || connection.connectionState === 'closed') {
         if (state === 'open') setState('closed', 'The other device went away.');
+      }
+      // A short drop (a phone switching networks) can recover by itself.
+      // Then send everything again, in case some of it was lost meanwhile.
+      if (connection.connectionState === 'connected' && state === 'closed' && channel?.readyState === 'open') {
+        known.clear();
+        setState('open');
+        flush();
       }
     });
     pc = connection;
@@ -247,13 +258,41 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
 
   /* ---------- Messages ---------- */
 
-  /** Large messages are split into pieces under every browser's size limit. @param {any} message */
-  function send(message) {
-    if (!channel || channel.readyState !== 'open') return;
+  /**
+   * Large messages are split into pieces under every browser's size limit,
+   * each marked with its message's id, and sending waits whenever the channel
+   * has a lot queued. Returns whether every piece was handed to the channel.
+   * @param {any} message
+   */
+  async function send(message) {
+    const dc = channel;
+    if (!dc || dc.readyState !== 'open') return false;
     const text = JSON.stringify(message);
-    for (let i = 0; i < text.length; i += PIECE) {
-      channel.send(JSON.stringify({ more: i + PIECE < text.length, data: text.slice(i, i + PIECE) }));
+    const id = `${++messageId}`;
+    try {
+      for (let i = 0; i < text.length; i += PIECE) {
+        if (dc.bufferedAmount > BUFFER_HIGH) await drained(dc);
+        if (dc.readyState !== 'open') return false;
+        dc.send(JSON.stringify({ m: id, more: i + PIECE < text.length, data: text.slice(i, i + PIECE) }));
+      }
+      return true;
+    } catch {
+      return false;
     }
+  }
+
+  /** @param {RTCDataChannel} dc */
+  function drained(dc) {
+    return new Promise((resolve) => {
+      dc.bufferedAmountLowThreshold = BUFFER_HIGH / 4;
+      const done = () => {
+        dc.removeEventListener('bufferedamountlow', done);
+        dc.removeEventListener('close', done);
+        resolve(undefined);
+      };
+      dc.addEventListener('bufferedamountlow', done);
+      dc.addEventListener('close', done);
+    });
   }
 
   /** @param {string} raw */
@@ -264,15 +303,21 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     } catch {
       return;
     }
-    pieces.push(String(piece.data || ''));
-    if (piece.more) return;
+    if (!piece || typeof piece !== 'object') return;
+    const id = String(piece.m ?? '');
+    const parts = pieces.get(id) || [];
+    parts.push(String(piece.data || ''));
+    if (piece.more) {
+      pieces.set(id, parts);
+      return;
+    }
+    pieces.delete(id);
     let message;
     try {
-      message = JSON.parse(pieces.join(''));
+      message = JSON.parse(parts.join(''));
     } catch {
       message = null;
     }
-    pieces = [];
     if (!message) return;
     if (message.t === 'hello') {
       peer = String(message.device || '').slice(0, 16);
@@ -284,7 +329,7 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
       const batch = inbox;
       inbox = [];
       lastSync = Date.now();
-      await onOps(batch, peer || 'the other device', role);
+      await onOps(batch, peer || 'the other device', role, typeof message.root === 'string' ? message.root : '');
       onState();
     }
   }
@@ -298,9 +343,15 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     }
     flushing = true;
     try {
-      const ops = (await getOps()).filter((op) => !known.has(op.id));
-      for (const op of ops) known.add(op.id);
-      if (ops.length || !lastSync) send({ t: 'ops', ops, final: true });
+      const all = await getOps();
+      const ops = all.filter((op) => !known.has(op.id));
+      // Every message names the history it belongs to, so a device whose
+      // board started elsewhere never mixes these into its own.
+      if (ops.length || !lastSync) {
+        const sent = await send({ t: 'ops', ops, root: rootOf(all), final: true });
+        // Marked as known only once they are really on their way.
+        if (sent) for (const op of ops) known.add(op.id);
+      }
     } finally {
       flushing = false;
       if (again) {
