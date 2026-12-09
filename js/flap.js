@@ -65,9 +65,10 @@ export function setFlap(el, text, { animate = false, stagger = 0, minSteps = 3, 
 }
 
 /**
- * Two-digit counts read like a departures board: 04, 12.
+ * Counts read like a departures board: 04, 12. Past 99 a third tile is added
+ * rather than showing a wrong number.
  * @param {number} n
  */
 export function flapCount(n) {
-  return n > 99 ? '99' : String(Math.max(0, n)).padStart(2, '0');
+  return String(Math.max(0, Math.floor(n) || 0)).padStart(2, '0');
 }
