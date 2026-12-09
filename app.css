@@ -1235,3 +1235,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 /* Long words without spaces (a pasted link as a column name) wrap rather
    than spill out of the panels. */
 .hood h3, .legend li, .bars__name, .stat dt, .ai-card { overflow-wrap: anywhere; }
+
+/* Buttons show their own pressed and focus states; the browser's blue tap
+   flash would only cover them (and can linger over a dialog). */
+button, a, summary, label, input, select, textarea { -webkit-tap-highlight-color: transparent; }
