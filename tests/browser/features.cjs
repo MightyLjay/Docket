@@ -142,7 +142,7 @@ async function openHood(page) {
     await a.click('#history-toggle');
     await settle(a, 500);
     check('History opens', await a.locator('#history').isVisible());
-    const stats = await a.evaluate(() => [...document.querySelectorAll('#history .stat')].map((s) => s.textContent));
+    const stats = await a.evaluate(() => [...document.querySelectorAll('#history .stat')].map((s) => s.querySelector('dt').textContent + (s.querySelector('dd .sr-only')?.textContent ?? s.querySelector('dd').textContent)));
     check('three figures', stats.length === 3, stats.join(' | '));
     check('one card finished in the last 14 days', stats[0] === 'Finished, 14 days1', stats[0]);
     check('the finished-per-day chart is drawn', (await a.locator('#history .chart svg').count()) === 1);

@@ -192,7 +192,16 @@ export function createView({ root, switcher, handlers }) {
     visibleCounts.set(id, shownCount);
     const flap = /** @type {HTMLElement} */ (el.querySelector('.flap--count'));
     const text = flapCount(shownCount);
-    if (flap.dataset.value !== text) {
+    if (firstRender && flap.dataset.value === undefined) {
+      // On first load the counts roll in from blank tiles, one column after
+      // another, like a departures board taking its values. Under reduced
+      // motion setFlap shows the value at once.
+      flap.dataset.value = text;
+      setFlap(flap, text.replace(/./g, ' '));
+      window.setTimeout(() => {
+        setFlap(flap, flap.dataset.value || text, { animate: true, fromBlank: true, stagger: 70, minSteps: 4 });
+      }, 260 + index * 140);
+    } else if (flap.dataset.value !== text) {
       setFlap(flap, text, { animate: !firstRender && flap.dataset.value !== undefined });
       flap.dataset.value = text;
     }

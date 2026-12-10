@@ -619,7 +619,10 @@ kbd {
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius);
   color: var(--ink-2);
-  font-size: 0.875rem;
+  /* Set like a board's "no service" line: condensed capitals, tracked. */
+  font: 600 0.9375rem/1.2 var(--font-flap);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   text-align: center;
 }
 .cards:has(> li:not([hidden])) + .column__empty,
@@ -630,7 +633,7 @@ kbd {
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius);
 }
-.board.is-dragging .cards:not(:has(> li:not([hidden])))::after { content: "Drop here"; color: var(--ink-2); font-size: 0.875rem; }
+.board.is-dragging .cards:not(:has(> li:not([hidden])))::after { content: "Drop here"; color: var(--ink-2); font: 600 0.9375rem/1.2 var(--font-flap); letter-spacing: 0.08em; text-transform: uppercase; }
 /* F22: when nothing matches anywhere, the line under the band says so once. */
 .board.has-no-matches .column__empty { display: none; }
 
@@ -986,6 +989,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .stat dt { color: var(--ink-2); font-size: 0.75rem; line-height: 1.3; }
 .stat dd { margin: 4px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.1; }
+.flap--stat { font-size: 1.25rem; margin-right: 2px; }
 .stat__unit { font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); }
 .stat__note { display: block; margin-top: 4px; color: var(--ink-2); font-size: 0.75rem; font-weight: 400; line-height: 1.3; }
 

@@ -330,7 +330,7 @@ Docket reads like the board over a station concourse. A black band runs across t
 
 Colour has one job. Departure yellow signals action and movement: the New card button, a card in your hand, a tile mid-flip, the outline of an open panel toggle. Everything else is board black, charcoal tiles, warm-white capitals, concrete grey and white cards with hairline borders. Surfaces stay flat until something is picked up.
 
-Motion is how the board shows that a change happened. A count flips when it changes, stepping through the characters in between at 40ms a step and showing yellow while it turns. A card glides to its new slot in 180ms, including when the move came from another tab. The wordmark flips in once when the page loads. Nothing else moves, and with reduced motion everything lands at once. The board refuses the usual task-board look: grey wells, rounded cards with soft shadows, avatar stacks, a purple accent.
+Motion is how the board shows that a change happened. A count flips when it changes, stepping through the characters in between at 40ms a step and showing yellow while it turns. A card glides to its new slot in 180ms, including when the move came from another tab. When the page loads, the board takes its values like a station board: the wordmark flips in, then each column's count rolls in from blank tiles, one column after another. The figures in History flip the same way when they change. Nothing else moves, and with reduced motion everything lands at once. The board refuses the usual task-board look: grey wells, rounded cards with soft shadows, avatar stacks, a purple accent.
 
 **Key Characteristics:**
 - A board-black band over a concrete ground, with white hairline cards.
@@ -494,7 +494,7 @@ Board black with warm-white text, 4px corners, padded 8px 8px 8px 16px, centred 
 The panel's change log, set as a timetable. A sticky board-black header row in the table head style, then one row per change: time and tab in tabular ink grey, the verb at 600 weight, the detail beneath in ink grey. Rows that came from another tab are washed in remote tint. The table scrolls inside a 4px hairline frame up to 340px tall.
 
 ### Side panels
-History, Assistant and Under the hood share one frame: card white, 400px wide docked and up to 420px sliding over the board below 1100px. Under the hood opens on the Journal, then what is saved, offline, tabs, sync, your data and the keyboard list. A chart with nothing to plot yet is replaced by one sentence saying what it will show and when. Each opens with a condensed uppercase title and a close tool, and sections sit under the 2px ink rule. Figures in History are stat tiles: a hairline box, the label in ink grey at 0.75rem and the value at 1.375rem, 600 weight.
+History, Assistant and Under the hood share one frame: card white, 400px wide docked and up to 420px sliding over the board below 1100px. Under the hood opens on the Journal, then what is saved, offline, tabs, sync, your data and the keyboard list. A chart with nothing to plot yet is replaced by one sentence saying what it will show and when. Each opens with a condensed uppercase title and a close tool, and sections sit under the 2px ink rule. Figures in History are stat tiles: a hairline box, the label in ink grey at 0.75rem and the value on flap tiles (1.25rem), the same tiles as the column counts. Empty states (No cards yet, No matching cards, Drop here) are set as signage: condensed capitals at 0.9375rem, tracked 0.08em, in ink grey inside a dashed strong hairline.
 
 ### Charts
 Thin marks on card white: bars with 4px rounded tops anchored to the baseline, a 2px surface gap between bars and between stacked areas, a hairline baseline and no grid. Axis labels are 0.75rem ink grey at the ends only. Hovering or focusing a bar or a day shows a toast-style tooltip (board black, warm-white text) and, on the flow chart, a 1px ink crosshair. Under every chart a "Show as a table" disclosure opens the same figures as a table.
@@ -528,6 +528,6 @@ Card white, a 1px strong hairline border, 4px corners, 6px padding and the float
 - **Don't** spread yellow onto surfaces, column backgrounds, resting borders or decorative stripes.
 - **Don't** set card text, buttons, inputs or paragraphs in Barlow Condensed, or set the condensed face in lowercase.
 - **Don't** lift, scale or shadow a card on hover; hover changes the border colour only.
-- **Don't** animate anything that didn't change. The wordmark's single flip on load is the only entrance.
+- **Don't** animate anything that didn't change. The board taking its values on load (the wordmark, then the column counts) is the only entrance.
 - **Don't** round a component corner past 4px or use pill shapes.
 - **Don't** widen columns to fill a big screen; show more columns instead.

@@ -6,6 +6,10 @@
  */
 import { h } from './view.js';
 import { plural } from './store.js';
+import { setFlap, flapCount } from './flap.js';
+
+/** The last value each figure showed, so a figure flips only when it changes. @type {Map<string, string>} */
+const lastFigures = new Map();
 
 /** @typedef {import('./history.js').Insights} Insights */
 
@@ -93,8 +97,28 @@ function section(id, title, ...children) {
 
 /** @param {string} label @param {string} value @param {string} unit */
 function stat(label, value, unit, note = '') {
+  // Whole numbers are set on flap tiles, like the column counts; screen readers get the number.
+  const shown = /^\d+$/.test(value)
+    ? [figure(label, value), h('span', { class: 'sr-only' }, value)]
+    : [value];
   return h('div', { class: 'stat' }, h('dt', {}, label),
-    h('dd', {}, value, unit ? h('span', { class: 'stat__unit' }, ` ${unit}`) : '', note ? h('span', { class: 'stat__note' }, note) : ''));
+    h('dd', {}, ...shown, unit ? h('span', { class: 'stat__unit' }, ` ${unit}`) : '', note ? h('span', { class: 'stat__note' }, note) : ''));
+}
+
+/**
+ * A figure on flap tiles. It flips from its last value when that changed,
+ * and from blank the first time the panel shows it.
+ * @param {string} label @param {string} value
+ */
+function figure(label, value) {
+  const el = h('span', { class: 'flap flap--stat', 'aria-hidden': 'true' });
+  const text = flapCount(Number(value));
+  const before = lastFigures.get(label);
+  lastFigures.set(label, text);
+  setFlap(el, before && before.length === text.length ? before : text.replace(/./g, ' '));
+  if (before !== text) requestAnimationFrame(() => setFlap(el, text, { animate: true, stagger: 60, minSteps: 3 }));
+  else setFlap(el, text);
+  return el;
 }
 
 /** @param {number} days */
