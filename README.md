@@ -26,7 +26,7 @@ npm start
 
 Then open http://localhost:8000/. Use the server rather than opening `index.html` as a file: a service worker only runs on `localhost` or HTTPS, so offline support needs one.
 
-It is live at https://mightyljay.github.io/Docket/, published by GitHub Pages from the `gh-pages` branch. Don't push to that branch by hand: push to `main`, and once the tests pass, CI publishes it to `gh-pages` and the site updates within a minute or two (see [Continuous integration](#continuous-integration)). A `.nojekyll` file tells Pages to serve the files as they are. Every path in Docket is relative, so it runs from the `/Docket/` sub-folder as it is.
+It is live at https://mightyljay.github.io/Docket/, published by GitHub Pages from the `gh-pages` branch. Don't push to that branch by hand: push to `main`, and once the tests pass, CI publishes it to `gh-pages` and the site updates within a minute or two (see [Continuous integration](#continuous-integration)). A `.nojekyll` file tells Pages to serve the files as they are. `404.html` is the page Pages shows for any missing address under `/Docket/`; it pins its links to that folder with a `<base>`, so it only works there, not on `npm start`. Every path in Docket is relative, so it runs from the `/Docket/` sub-folder as it is.
 
 The sample cards are a short tour:
 
