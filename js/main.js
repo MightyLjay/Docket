@@ -590,7 +590,7 @@ async function hoodAction(action, payload) {
       fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
       toast(`Docket now saves the board to ${fileSave.state().name} after every change.`);
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) toast(`Could not use that file. ${plainError(error)}`);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) toast(`Could not use that file. ${plainError(error)} Choose the file again, or use Export instead.`);
     }
   } else if (action === 'file-resume') {
     if (await fileSave.resume()) fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
@@ -989,7 +989,7 @@ async function mergeFrom(ops, from, { live, role, root = '' }) {
   try {
     result = await storage.merge(valid, { tab, from });
   } catch (error) {
-    toast(`Could not merge the changes from ${from}. ${plainError(error)}`);
+    toast(`Could not merge the changes from ${from}. ${plainError(error)} Save a sync file there and merge it here instead.`);
     return;
   }
   if (!result.related) {
@@ -1072,7 +1072,7 @@ async function adoptFrom(ops, from, live) {
   try {
     adopted = await storage.adopt(ops.filter(isOp), { tab, from });
   } catch (error) {
-    toast(`Could not take the board from ${from}. ${plainError(error)}`);
+    toast(`Could not take the board from ${from}. ${plainError(error)} Link the devices again to retry.`);
     if (live) link.disconnect();
     return false;
   }

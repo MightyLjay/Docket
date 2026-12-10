@@ -387,10 +387,16 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     const choice = await openDialog({
       heading: 'Link a device',
       content: [
-        h('p', {}, 'Open Docket on the other device too. One shows a code, the other reads it and shows a reply, and the first reads that.'),
-        h('p', { class: 'hood__note' }, 'Nothing goes through a server, so both devices need to be on the same network. Codes work once.'),
+        h('p', {}, 'Once linked, a change on either device shows on the other straight away. Open Docket on both, then:'),
+        // The whole handshake, before choosing a side, so each device knows its part.
+        h('ol', { class: 'steps' },
+          h('li', {}, 'On this device, choose Show a code.'),
+          h('li', {}, 'On the other, choose Enter a code and scan it or paste it. That device shows a reply.'),
+          h('li', {}, 'Scan or paste the reply back here, and choose Connect.'),
+        ),
+        h('p', { class: 'hood__note' }, 'Nothing goes through a server, so both devices need to be on the same network. Codes work once. Away from it, use Save sync file instead.'),
       ],
-      buttons: [{ label: 'Enter a code', value: 'join' }, { label: 'Show a code', value: 'host', primary: true }],
+      buttons: [{ label: 'Enter a code from the other device', value: 'join' }, { label: 'Show a code', value: 'host', primary: true }],
     });
     if (choice === 'host') hostFlow();
     else if (choice === 'join') joinFlow('');
@@ -412,8 +418,9 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     const status = h('p', { class: 'editor__error', role: 'alert', hidden: true });
     setDialogContent([
       h('ol', { class: 'steps' },
-        h('li', {}, 'On the other device, scan this with the camera, or copy the code across.'),
-        h('li', {}, 'It shows a reply. Scan or paste that below.'),
+        h('li', {}, 'On the other device, choose Enter a code and scan this with the camera, or copy the code across.'),
+        h('li', {}, 'It shows a reply. Scan it, or paste it below.'),
+        h('li', {}, 'Choose Connect.'),
       ),
       qrFigure(link, 'Code for the other device'),
       copyRow(link, 'Copy code'),
@@ -459,6 +466,7 @@ export function createLink({ identity, getOps, onOps, onState, pageUrl }) {
     const waiting = openDialog({
       heading: 'Enter a code',
       content: [
+        h('p', {}, 'Scan or paste the code the other device shows. This device then shows a reply to take back to it.'),
         h('label', { class: 'editor__label', for: 'link-offer' }, 'Code from the other device'),
         input,
         scanButton((text) => {
