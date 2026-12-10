@@ -1300,7 +1300,8 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 @media (max-width: 480px) {
   .status__clock { display: none; }
   /* A warning that keeps its word gets its own row rather than squeezing search. */
-  .status:has(#status-saved[data-state="warning"], #status-offline[data-state="offline"]:not([hidden])) { flex-basis: 100%; }
+  .status:has(#status-saved[data-state="warning"], #status-offline[data-state="offline"]:not([hidden])),
+  .is-travelling .status { flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
