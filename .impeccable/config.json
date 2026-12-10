@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-08T20:43:15.447Z",
         "reason": "Agent: false positive. Measured in Chromium: journal text sits 8px from the frame's top and bottom and 11px from its left edge, because the table cells are padded 8px 10px; the check reads only the wrapper's zero padding"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/og-image.html"
+        ],
+        "createdAt": "2026-12-10T05:48:21.838Z",
+        "reason": "Measured the rendered card: text is 15.9:1 (#f4f1e8) and 8.6:1 (#aeb4bc) on #15171a. The static scan cannot resolve the colours, which are CSS variables from ../app.css."
       }
     ]
   }
