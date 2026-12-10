@@ -457,7 +457,7 @@ async function reload({ remote = false, force = false } = {}) {
   state.board = saved.board;
   state.rev = saved.rev;
   state.savedAt = saved.savedAt;
-  render({ animate: true });
+  render({ animate: true, remote });
   if (editing && !state.board.cards[editing]) {
     toast('The card you were editing was deleted in another tab.');
   }
@@ -609,10 +609,10 @@ async function hoodAction(action, payload) {
 
 /* ---------- Screen ---------- */
 
-/** @param {{ animate?: boolean }} [options] */
+/** @param {{ animate?: boolean, remote?: boolean }} [options] */
 function render(options = {}) {
   const board = (travel.active() && travel.board()) || state.board;
-  view.render(board, { query: state.query, animate: options.animate });
+  view.render(board, { query: state.query, animate: options.animate, remote: options.remote });
   // While travelling, the name is the one the board had at that point.
   const shownTitle = (travel.active() && travel.board()?.title) || state.board.title;
   if (!state.renamingTitle && els.title.textContent !== shownTitle) els.title.textContent = shownTitle;

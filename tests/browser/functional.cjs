@@ -321,6 +321,7 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     await a.keyboard.press('Escape');
     await b.waitForFunction(() => [...document.querySelectorAll('.card__title')].some((t) => t.textContent === 'From tab A'), null, { timeout: 3000 });
     check('tab B shows a card added in tab A', true);
+    check('the new card lands with the remote tint in tab B', await b.evaluate(() => [...document.querySelectorAll('.card--arrived .card__title')].some((t) => t.textContent === 'From tab A')));
     check('tab B count flipped', (await counts(b)).startsWith('Backlog:03'), await counts(b));
     // A change in B shows up in A, and A's journal marks it as remote.
     await b.bringToFront();

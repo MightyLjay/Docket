@@ -681,6 +681,12 @@ kbd {
 }
 .card.is-lifted { z-index: 2; }
 
+/* A card another tab changed lands with the journal's remote tint, then fades to white. */
+.card--arrived .card__body { animation: card-arrived 1800ms var(--ease-out); }
+@keyframes card-arrived {
+  0%, 35% { background-color: var(--tint-remote); border-color: var(--line-strong); }
+}
+
 .card.is-placeholder {
   border: 2px dashed var(--line-strong);
   border-radius: var(--radius);
@@ -1347,9 +1353,11 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
   .travel__controls .button { flex: 1 1 0; justify-content: center; padding-inline: 10px; }
 }
 
-/* Just above the two-row band, search gives up some width. */
+/* Just above the two-row band, search gives up some width, and its keycap
+   gives way so the placeholder still reads in full. */
 @media (min-width: 960px) and (max-width: 1099px) {
-  .search__input { width: 140px; }
+  .search__input { width: 140px; padding-right: 10px; }
+  .search__key { display: none; }
 }
 
 /* Long words without spaces (a pasted link as a column name) wrap rather

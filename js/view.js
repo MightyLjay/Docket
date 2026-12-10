@@ -45,6 +45,8 @@ export function createView({ root, switcher, handlers }) {
   const drafts = new Map();
   /** Cards each column shows: all of them, or the matches during a search. @type {Map<string, number>} */
   const visibleCounts = new Map();
+  /** Each card's column and text at the last render, to see what another tab changed. @type {Map<string, string>} */
+  const cardSigns = new Map();
   /** @type {Board | null} */
   let current = null;
   let query = '';
@@ -62,7 +64,7 @@ export function createView({ root, switcher, handlers }) {
 
   /**
    * @param {Board} board
-   * @param {{ query?: string, animate?: boolean }} [options]
+   * @param {{ query?: string, animate?: boolean, remote?: boolean }} [options]
    */
   function render(board, options = {}) {
     current = board;
@@ -100,8 +102,34 @@ export function createView({ root, switcher, handlers }) {
     addBlock.hidden = board.columns.length >= LIMITS.columns;
     if (active && active.isConnected && document.activeElement !== active) active.focus({ preventScroll: true });
     if (before) glide(before);
+    markArrivals(board, Boolean(options.remote));
     updateSwitcher(board);
     firstRender = false;
+  }
+
+  /**
+   * Cards that another tab added, moved or edited land with the journal's
+   * remote tint for a moment, so the board shows where the change happened.
+   * @param {Board} board @param {boolean} remote
+   */
+  function markArrivals(board, remote) {
+    for (const column of board.columns) {
+      for (const cardId of column.cardIds) {
+        const card = board.cards[cardId];
+        if (!card) continue;
+        const sign = `${column.id}\u0000${card.title}\u0000${card.notes}`;
+        const was = cardSigns.get(cardId);
+        cardSigns.set(cardId, sign);
+        if (!remote || was === sign) continue;
+        const li = cardEls.get(cardId);
+        if (!li || li.hidden) continue;
+        li.classList.remove('card--arrived');
+        void li.offsetWidth; // restart the wash if it is already running
+        li.classList.add('card--arrived');
+        li.addEventListener('animationend', () => li.classList.remove('card--arrived'), { once: true });
+      }
+    }
+    for (const id of cardSigns.keys()) if (!board.cards[id]) cardSigns.delete(id);
   }
 
   /** @param {string} id */
