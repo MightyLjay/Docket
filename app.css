@@ -1241,6 +1241,23 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
   .search__key, .button__key { display: none; }
   .search-result { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
   .column__menu-button { min-width: 44px; height: 44px; margin-block: -2px; }
+  /* Phones: the panel toggles carry a small signage caption under the icon,
+     so History, Assistant and Under the hood are never guesswork. */
+  .band .tool--label { flex-direction: column; gap: 3px; min-width: 44px; height: auto; min-height: 44px; padding: 4px 6px; }
+  .band .tool--label .tool__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; font: 600 0.6875rem/1 var(--font-flap); letter-spacing: 0.06em; text-transform: uppercase; }
+}
+
+/* Narrow phones: tighter toggles keep room for the board's name, and on the
+   narrowest the captions give way to it. */
+@media (max-width: 400px) {
+  .band { column-gap: 2px; }
+  .band .tool--label { padding-inline: 2px; letter-spacing: 0.03em; }
+  .band .tool--label .tool__label { letter-spacing: 0.03em; }
+}
+@media (max-width: 340px) {
+  .band .tool--label .tool__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 720px) {
   /* The switcher already names each column and counts it, so the column head
      keeps only its menu and rule. The title stays for screen readers, and
      comes back while it is being renamed. */

@@ -425,7 +425,7 @@ The band gives way in steps (max-width):
 - **1279px:** the History and Assistant labels hide, and search narrows to 184px.
 - **1099px:** the panel overlays the board from the right, up to 420px wide.
 - **959px:** the band wraps to two rows: wordmark, name, status, panel toggle and New card, then a full-width search with undo and redo.
-- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; button labels and the New card keycap hide; the column menu grows to 44px; each column head keeps only its menu and rule, because the switcher names and counts the column (the title stays for screen readers and returns while renaming); columns after the first lose their hairline; the switcher's row is reserved so the board does not jump as it fills in.
+- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; the History, Assistant and Under the hood toggles become 44px targets with a signage caption under the icon (condensed capitals, 0.6875rem; dropped below 340px so the board name keeps its room); the New card label and keycap hide; the column menu grows to 44px; each column head keeps only its menu and rule, because the switcher names and counts the column (the title stays for screen readers and returns while renaming); columns after the first lose their hairline; the switcher's row is reserved so the board does not jump as it fills in.
 - **480px:** the saved time hides.
 
 Safe-area insets pad the band, board and switcher on phones with a notch.
