@@ -32,13 +32,13 @@ colors:
   board-dark: "#08090b"
   board-2-dark: "#1b1e23"
   band-line-dark: "#2f343b"
-  band-edge-dark: "#262a30"
+  band-edge-dark: "#3a3f46"
   flap-dark: "#31363e"
-  ground-dark: "#0f1114"
-  surface-dark: "#1a1d22"
-  surface-2-dark: "#22262c"
+  ground-dark: "#1a1d22"
+  surface-dark: "#23272d"
+  surface-2-dark: "#2b3037"
   hover-dark: "rgb(255 255 255 / 0.06)"
-  line-dark: "#30353c"
+  line-dark: "#3a4048"
   line-strong-dark: "#69717c"
   ink-dark: "#ecebe6"
   ink-2-dark: "#a6adb6"
@@ -356,13 +356,13 @@ The board:
 - **Warm White** (#f4f1e8): tile capitals and text on the band.
 - **Band Grey** (#aeb4bc): secondary text on the band: status words, the search placeholder and icon, the toast's close button.
 - **Band Rule** (#3a3f46; night #2f343b): the search field's border.
-- **Band Edge** (#15171a; night #262a30): the band's bottom rule, which only shows at night.
+- **Band Edge** (#15171a; night #3a3f46): the band's bottom rule, which only shows at night.
 
 The concourse:
-- **Concrete** (#e8eaed; night #0f1114): the ground under the columns.
-- **Card White** (#ffffff; night #1a1d22): cards, the card editor, menus and the Under the hood panel.
-- **Pale Concrete** (#f1f2f4; night #22262c): hover on menu items and quiet buttons, the editor's title well.
-- **Hairline** (#c9ced5; night #30353c): card borders, column dividers, table and list rules.
+- **Concrete** (#e8eaed; night #1a1d22): the ground under the columns.
+- **Card White** (#ffffff; night #23272d): cards, the card editor, menus and the Under the hood panel.
+- **Pale Concrete** (#f1f2f4; night #2b3037): hover on menu items and quiet buttons, the editor's title well.
+- **Hairline** (#c9ced5; night #3a4048): card borders, column dividers, table and list rules.
 - **Strong Hairline** (#8a929c; night #69717c): quiet button borders, the dashed frame of an empty column, menu borders, scrollbar thumbs.
 - **Ink** (#15171a; night #ecebe6): text, the 2px rule under column and section titles, the border of a lifted card or open editor, the focus ring by day.
 - **Ink Grey** (#4f5762; night #a6adb6): secondary text, idle tool icons, field labels.
@@ -421,11 +421,11 @@ One fixed screen: the band on top (64px minimum) and the workspace below it. The
 
 The band gives way in steps (max-width):
 - **1599px:** status words move to screen readers; the icons, the saved time and the tab count stay. A warning (Offline, Not saved) keeps its word at every width.
-- **1439px:** the Under the hood label hides.
+- **1439px:** the Under the hood label shortens to "Hood" (the button is still named Under the hood).
 - **1279px:** the History and Assistant labels hide, and search narrows to 184px.
 - **1099px:** the panel overlays the board from the right, up to 420px wide.
 - **959px:** the band wraps to two rows: wordmark, name, status, panel toggle and New card, then a full-width search with undo and redo.
-- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; button labels and the New card keycap hide; the column menu grows to 44px.
+- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; button labels and the New card keycap hide; the column menu grows to 44px; each column head keeps only its menu and rule, because the switcher names and counts the column (the title stays for screen readers and returns while renaming); columns after the first lose their hairline; the switcher's row is reserved so the board does not jump as it fills in.
 - **480px:** the saved time hides.
 
 Safe-area insets pad the band, board and switcher on phones with a notch.
@@ -462,7 +462,7 @@ Lines do the structural work: 1px hairlines between columns and around cards, a 
 - **Primary:** departure yellow with board black text, padded 0 14px: New card, Done in the card editor, Add card in the composer. Hover turns it lamp yellow, a press turns it brass.
 - **Quiet:** card white with a strong hairline border and ink text, filling pale concrete on hover: Cancel in the composer, and Open Docket in another tab, Export and Import in the panel.
 - **Risky:** card white with a signal red border and red text, filling red tint on hover, set apart below a hairline with a sentence saying what it replaces: Replace with the sample board.
-- **Disabled:** any button at 40% opacity with a not-allowed cursor, so a disabled primary (Restore this version at the present step) never reads as the main action.
+- **Disabled:** any button at 40% opacity with a not-allowed cursor. On the time bar a disabled Restore this version becomes a band-rule outline with band-grey text instead, so it reads as unavailable rather than broken.
 - **Keycap:** New card carries its shortcut, N, as a small keycap in board black at 35% on the yellow.
 - **Danger:** signal red text with no fill, padded 0 10px, filling red tint on hover: Delete in the card editor.
 - **Tools:** transparent icon buttons, 40px square or with a label, in ink grey; hover washes the background and darkens the icon to ink. On the band they are warm white with a raised board hover, and an open toggle is outlined in yellow on the raised board with a yellow glyph, so New card stays the only solid yellow.
@@ -482,10 +482,10 @@ Lines do the structural work: 1px hairlines between columns and around cards, a 
 - **Error:** an empty card title gets a signal red border and a 600-weight red message beneath it.
 
 ### Navigation
-The band is the only navigation: wordmark, board name (click to rename), status, search, undo, redo, the History, Assistant and Under the hood toggles, and New card. The band gives way in steps so the board name keeps its room: below 1600px the status words go (the icons stay, with a tooltip, and a warning keeps its word), below 1440px the Under the hood label goes, below 1280px the History and Assistant labels go, below 960px search drops to a second row, and below 480px the wordmark shortens to its first tile. Only one side panel is open at a time. On phones a switcher above the columns names each column with its flap count; the current tab is card white with hairline sides, and tapping a tab snaps the board to that column.
+The band is the only navigation: wordmark, board name (click to rename), status, search, undo, redo, the History, Assistant and Under the hood toggles, and New card. The band gives way in steps so the board name keeps its room: below 1600px the status words go (the icons stay, with a tooltip, and a warning keeps its word), below 1440px the Under the hood label shortens to Hood, below 1280px the History and Assistant labels go, below 960px search drops to a second row, and below 480px the wordmark shortens to its first tile. Only one side panel is open at a time. On phones a switcher above the columns names each column with its flap count; the current tab is card white with hairline sides, and tapping a tab snaps the board to that column.
 
 ### Split-flap tiles
-The signature component. Each character sits on its own tile: a flap charcoal face, a warm-white capital, 2px corners, 0.8em by 1.3em, 2px apart (3px in the wordmark), with a 1px split line running behind the glyph. When the value changes, each tile steps through the characters in between, 40ms a step and at most six steps, staggered left to right. The upper flap darkens as it falls on each step (a 34% black shade, rgb(0 0 0 / 0.34)), and the glyph shows yellow while it turns, settling back 220ms after its last step. A colon or full stop stands between tiles without a face. Tiles carry the wordmark, column counts, switcher counts, the saved time and the open-tab count; screen readers get the plain value instead. While a search is on, column and switcher counts show the cards that match, and a card-white line under the band says how many matched, with Clear search.
+The signature component. Each character sits on its own tile: a flap charcoal face, a warm-white capital, 2px corners, 0.8em by 1.3em, 2px apart (3px in the wordmark), with a 1px split line running behind the glyph. When the value changes, each tile steps through the characters in between, 40ms a step and at most six steps, staggered left to right. The upper flap darkens as it falls on each step (a 34% black shade, rgb(0 0 0 / 0.34)), and the glyph shows yellow while it turns, settling back 220ms after its last step. A colon or full stop stands between tiles without a face. Tiles carry the wordmark, column counts, switcher counts, the saved time and the open-tab count; screen readers get the plain value instead. Each band status item is a button that opens Under the hood at its section, so its meaning is one tap away on touch and keyboard. While time-travelling, the Saved item gives way to a yellow "Viewing the past" that keeps its word. While a search is on, column and switcher counts show the cards that match, and a card-white line under the band says how many matched, with Clear search.
 
 ### Toast
 Board black with warm-white text, 4px corners, padded 8px 8px 8px 16px, centred at the bottom of the screen and up to 560px wide. The action, usually Undo, is 700-weight yellow text in a 40px target; the close button is band grey. Toasts sit in a polite live region.

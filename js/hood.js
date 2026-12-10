@@ -129,7 +129,7 @@ export function createHood({ panel, toggle, getInfo, onAction, beforeOpen }) {
     if (info.persistent) {
       fact('where', 'IndexedDB, in this browser only');
       fact('board', `${plural(cards, 'card')} in ${plural(columns, 'column')}, revision ${info.rev}`);
-      fact('saved', info.savedAt ? `${clock.format(info.savedAt)}, ${info.savedBy === info.tab ? 'by this tab' : info.savedBy ? `by tab ${info.savedBy}` : 'on an earlier visit'}` : 'Not yet');
+      fact('saved', info.savedAt ? `${clock.format(info.savedAt)}, ${info.savedBy === info.tab ? 'by this tab' : info.savedBy ? `by another tab (${info.savedBy})` : 'on an earlier visit'}` : 'Not yet');
     } else {
       fact('where', `Nowhere: this browser blocked storage (${info.storageReason}). Changes last until this tab closes.`);
       fact('board', `${plural(cards, 'card')} in ${plural(columns, 'column')}, revision ${info.rev}`);

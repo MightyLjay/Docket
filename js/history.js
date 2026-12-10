@@ -161,12 +161,27 @@ export function timeline(ops) {
  */
 
 /**
- * Works out how cards flow across the board from its history. The last column
- * counts as done. Times of 0 (the shared sample cards) are unknown and left out.
+ * Works out how cards flow across the board from its history. The column named
+ * like Done counts as done (see doneColumn). Times of 0 (the shared sample
+ * cards) are unknown and left out.
  * @param {Op[]} ops sorted
  * @param {{ now?: number, days?: number }} [options]
  * @returns {Insights}
  */
+/** Column titles that mean finished, in English. */
+const DONE_NAME = /\b(done|finished|complete|completed|shipped|closed|resolved)\b/i;
+
+/**
+ * The column that counts as done: the last one named like Done, or else the
+ * last column. A column added after Done (Waiting on others, Archive) no
+ * longer turns every finished card back into work in progress.
+ * @param {Board} board
+ */
+export function doneColumn(board) {
+  const named = board.columns.filter((c) => DONE_NAME.test(c.title));
+  return named.at(-1) || board.columns.at(-1) || null;
+}
+
 export function insights(ops, { now = Date.now(), days = 14 } = {}) {
   /** @type {Map<string, { columnId: string, since: number, created: number, doneAt: number }>} */
   const where = new Map();
@@ -189,7 +204,7 @@ export function insights(ops, { now = Date.now(), days = 14 } = {}) {
     const before = board;
     board = result.board;
     if (at && !since) since = at;
-    const doneId = board.columns.at(-1)?.id;
+    const doneId = doneColumn(board)?.id;
 
     // Compare where each card sits before and after this step.
     const after = locations(board);
@@ -239,11 +254,11 @@ export function insights(ops, { now = Date.now(), days = 14 } = {}) {
 
   const sorted = [...cycles].sort((a, b) => a - b);
   const toDays = (/** @type {number} */ ms) => ms / DAY;
-  const lastIndex = board.columns.length - 1;
+  const done = board.columns.length > 1 ? doneColumn(board) : null;
   const aging = [];
   for (const [cardId, place] of where) {
     const index = board.columns.findIndex((c) => c.id === place.columnId);
-    if (index <= 0 || index === lastIndex || !place.since) continue;
+    if (index <= 0 || board.columns[index].id === done?.id || !place.since) continue;
     aging.push({ cardId, title: board.cards[cardId]?.title || '', column: board.columns[index].title, days: toDays(now - place.since) });
   }
   aging.sort((a, b) => b.days - a.days);
@@ -259,7 +274,7 @@ export function insights(ops, { now = Date.now(), days = 14 } = {}) {
       const n = (s ? s.n : 0) + open.length;
       return { id: c.id, title: c.title, cards: c.cardIds.length, avgDays: n ? toDays(total / n) : null, samples: n };
     }),
-    done: board.columns.length > 1 ? { id: board.columns[lastIndex].id, title: board.columns[lastIndex].title } : null,
+    done: done ? { id: done.id, title: done.title } : null,
     cycle: {
       avgDays: sorted.length ? toDays(sorted.reduce((a, b) => a + b, 0) / sorted.length) : null,
       medianDays: sorted.length ? toDays(sorted[Math.floor((sorted.length - 1) / 2)] / 2 + sorted[Math.ceil((sorted.length - 1) / 2)] / 2) : null,

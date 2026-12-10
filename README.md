@@ -143,7 +143,7 @@ Docket aims for WCAG 2.2 AA.
 npm test
 ```
 
-35 unit tests with Node's built-in test runner, no install needed. They cover every store action and its inverse (including a seeded run of random changes that must undo back to the start), import validation, search, the journal's wording, the service worker's file list, and the operation log: replay, merging (two devices making random changes in random orders must end on the same board), the timeline and the insights, and actions from another device or a file that try to smuggle in bad data.
+37 unit tests with Node's built-in test runner, no install needed. They cover every store action and its inverse (including a seeded run of random changes that must undo back to the start), import validation, search, the journal's wording, the service worker's file list, and the operation log: replay, merging (two devices making random changes in random orders must end on the same board), the timeline and the insights, and actions from another device or a file that try to smuggle in bad data.
 
 ```bash
 npm install
@@ -153,9 +153,9 @@ npm run test:browser
 
 `tests/browser/run.js` starts Docket on a free port and runs five suites in Chromium, each from a fresh browser profile:
 
-- `functional.cjs`: 112 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search (including counts that follow the matches and a card added while the search hides it), the count that appears as a title nears its limit, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
+- `functional.cjs`: 115 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search (including counts that follow the matches and a card added while the search hides it), the count that appears as a title nears its limit, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
 - `touch.cjs`: 9 checks on a phone-sized screen with real touch events: a swipe scrolls rather than drags, press and hold drags across columns, a tap edits, and the column switcher follows.
-- `features.cjs`: 71 checks on time travel, insights, merging by sync file (both directions, and twice), linking two browsers over a real WebRTC connection, refusing to merge unrelated boards, share links, protected export, saving to a file, and the assistant on both engines (with a stand-in for the built-in model and for the Claude API, so no real request is made).
+- `features.cjs`: 74 checks on time travel, insights, merging by sync file (both directions, and twice), linking two browsers over a real WebRTC connection, refusing to merge unrelated boards, share links, protected export, saving to a file, and the assistant on both engines (with a stand-in for the built-in model and for the Claude API, so no real request is made).
 - `regressions.cjs`: 27 checks that keep bugs found in review fixed: undo while looking at the past, undo after a merge, Enter in a dialog, one dialog replacing another, shortcuts behind a dialog, an edit saved before time travel, messages clear of the time bar, two linked devices whose boards began differently (including changes that arrive while one is deciding), and a share link built to expand to gigabytes.
 - `a11y.cjs`: axe-core in light and dark, at 1280 and 375 px wide, on the board and with the editor, a column menu, each panel, the link dialog, the time bar and a message open: 36 states in all.
 

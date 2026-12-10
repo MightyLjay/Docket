@@ -107,8 +107,8 @@ export function dialogOpen() {
  * @returns {Promise<string | null>}
  */
 export async function askPassphrase({ heading, intro, confirm = false, action }) {
-  const first = /** @type {HTMLInputElement} */ (h('input', { class: 'field', id: 'pass-1', type: 'password', autocomplete: confirm ? 'new-password' : 'current-password', minlength: '8', required: true }));
-  const second = /** @type {HTMLInputElement} */ (h('input', { class: 'field', id: 'pass-2', type: 'password', autocomplete: 'new-password', required: true }));
+  const first = /** @type {HTMLInputElement} */ (h('input', { class: 'field', id: 'pass-1', type: 'password', autocomplete: confirm ? 'new-password' : 'current-password' }));
+  const second = /** @type {HTMLInputElement} */ (h('input', { class: 'field', id: 'pass-2', type: 'password', autocomplete: 'new-password' }));
   const error = h('p', { class: 'editor__error', id: 'pass-error', hidden: true });
   first.setAttribute('aria-describedby', 'pass-error');
   const content = [

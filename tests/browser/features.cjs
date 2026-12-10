@@ -102,6 +102,7 @@ async function openHood(page) {
     await a.keyboard.press('Home');
     await settle(a, 300);
     check('the first step is the sample board', !(await titles(a)).includes('Travel one') && (await a.locator('.card').count()) === 6);
+    check('the band says you are viewing the past', await a.locator('.status__item--past').isVisible() && await a.locator('#status-saved').isHidden());
     check('aria-valuetext describes the step', /^Step 1 of 4\. The start\./.test(await a.locator('#travel-range').getAttribute('aria-valuetext')));
     await a.screenshot({ path: `${out}/travel.png` });
     await a.keyboard.press('n');
@@ -126,6 +127,13 @@ async function openHood(page) {
     await a.click('[data-travel="done"]');
     await settle(a, 200);
     check('Back to now closes the bar and returns focus to History', (await a.locator('#travel').isHidden()) && (await a.evaluate(() => document.activeElement.id)) === 'history-toggle');
+    // Escape leaves time travel even when focus is on the board, not in the bar.
+    await a.keyboard.press('h');
+    await settle(a, 200);
+    await a.locator('.card__body').first().focus();
+    await a.keyboard.press('Escape');
+    await settle(a, 200);
+    check('Escape on the board leaves time travel', await a.locator('#travel').isHidden());
   });
 
   /* ---------- Insights ---------- */
@@ -136,7 +144,7 @@ async function openHood(page) {
     check('History opens', await a.locator('#history').isVisible());
     const stats = await a.evaluate(() => [...document.querySelectorAll('#history .stat')].map((s) => s.textContent));
     check('three figures', stats.length === 3, stats.join(' | '));
-    check('one card finished in the last 14 days', stats[0] === 'Finished, last 14 days1', stats[0]);
+    check('one card finished in the last 14 days', stats[0] === 'Finished, 14 days1', stats[0]);
     check('the finished-per-day chart is drawn', (await a.locator('#history .chart svg').count()) === 1);
     check('it has a table view', (await a.locator('#history details.table-view').count()) === 1);
     // A board with one day of history has nothing to plot over time yet, so it says so.
@@ -409,6 +417,17 @@ async function openHood(page) {
     check('the request uses the key and browser access header', request && request.headers['x-api-key'] === 'sk-ant-test-key' && request.headers['anthropic-dangerous-direct-browser-access'] === 'true');
     check('the request names the model', request && request.body.model === 'claude-opus-5-5', request && request.body.model);
     check('the key is never in the board export', !(await g.evaluate(() => JSON.stringify(localStorage).includes('board'))));
+    // On Claude, the card editor says where its Suggest steps request goes.
+    await g.click('#assistant [data-action="close"]');
+    await g.locator('.card__body').first().click();
+    await settle(g, 200);
+    const suggest = await g.locator('[data-editor="suggest"]').textContent();
+    const note = await g.locator('.editor__assist-note').textContent().catch(() => '');
+    check('on Claude, Suggest steps says so before sending', suggest.includes('with Claude') && note.includes('Anthropic'), `${suggest} | ${note}`);
+    await g.keyboard.press('Escape');
+    await settle(g, 200);
+    await g.click('#assistant-toggle');
+    await settle(g, 200);
     await g.click('[data-action="forget-key"]');
     await settle(g, 100);
     check('Forget the key removes it', (await g.evaluate(() => localStorage.getItem('docket-ai-key'))) === null);

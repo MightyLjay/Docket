@@ -484,6 +484,7 @@ export function summarize(action, before, after) {
       return {
         verb: action.reason === 'import' ? 'Imported board'
           : action.reason === 'reset' ? 'Reset board'
+          : action.reason === 'empty' ? 'Removed every card from'
           : action.reason === 'shared' ? 'Opened shared board'
           : action.reason === 'history' ? 'Went back to an earlier version'
           : action.reason === 'genesis' ? 'Started board'

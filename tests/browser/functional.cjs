@@ -172,7 +172,9 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
       .every((c) => Number(c.querySelector('.flap--count').dataset.value) === c.querySelectorAll('.card:not([hidden])').length)), await counts(a));
     await a.keyboard.type('zzzz');
     await settle(a, 100);
-    check('no-match message shows in columns', await a.evaluate(() => [...document.querySelectorAll('.column__empty')].some((p) => getComputedStyle(p).display !== 'none' && p.textContent === 'No matching cards')));
+    // Nothing matches anywhere: the line under the band says so once, instead of every column.
+    check('no-match is said once, under the band', /^No cards match/.test(await said(a, '#search-result-text'))
+      && await a.evaluate(() => [...document.querySelectorAll('.column__empty')].every((p) => getComputedStyle(p).display === 'none')));
     await a.keyboard.press('Escape');
     await settle(a, 100);
     check('Escape clears search', (await a.locator('.card:not([hidden])').count()) === 7);
@@ -204,6 +206,12 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     await a.keyboard.press('Control+z');
     await settle(a, 300);
     check('undo takes the test card away again', (await a.locator('.card').count()) === 7, String(await a.locator('.card').count()));
+    // The band's status opens Under the hood at the matching section.
+    await a.click('#status-saved .status__button');
+    await settle(a, 300);
+    check('the Saved status opens its section', (await a.locator('#hood').isVisible()) && (await a.evaluate(() => document.activeElement.id)) === 'hood-saved');
+    await a.keyboard.press('Escape');
+    await settle(a, 200);
   });
 
   await step('column menu', async () => {
@@ -378,7 +386,7 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     await settle(a, 500);
     check('import replaces the board', (await a.locator('#board-title').textContent()) === 'Imported board' && (await a.locator('.card').count()) === 1);
     const t = await a.locator('.toast__text').textContent();
-    check('import toast', t === 'Imported “Imported board” with 1 card.', t);
+    check('import toast', t === 'Imported “Imported board” with 1 card. History can take you back further.', t);
     await a.locator('.toast__action').click();
     await settle(a, 500);
     check('toast Undo restores the board before the import', (await a.locator('#board-title').textContent()) === 'Launch plan' && (await a.locator('.card').count()) === 8, String(await a.locator('.card').count()));
@@ -396,6 +404,13 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     await a.locator('.toast__action').click();
     await settle(a, 500);
     check('toast Undo after reset', (await a.locator('#board-title').textContent()) === 'Launch plan');
+    const columnsBefore = await a.locator('.column').count();
+    await a.click('[data-action="empty"]');
+    await settle(a, 500);
+    check('Remove every card keeps the columns', (await a.locator('.card').count()) === 0 && (await a.locator('.column').count()) === columnsBefore);
+    await a.locator('.toast__action').click();
+    await settle(a, 500);
+    check('toast Undo brings the cards back', (await a.locator('.card').count()) > 0);
     await a.click('#hood-toggle');
   });
 

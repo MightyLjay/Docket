@@ -21,6 +21,7 @@ export function createPanel({ panel, toggle, onOpen, beforeOpen }) {
     open = next;
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
+    document.documentElement.classList.toggle(`${panel.id}-open`, open);
     if (open) {
       onOpen?.();
       const target = section ? panel.querySelector(`#${section}`) : heading;

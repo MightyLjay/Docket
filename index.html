@@ -63,11 +63,12 @@
 
 <header class="band">
   <p class="wordmark"><span class="flap flap--wordmark" id="wordmark-flap" aria-hidden="true"></span><span class="sr-only">Docket</span></p>
-  <h1 class="band__title"><button type="button" class="board-title" id="board-title" aria-describedby="board-title-hint">My board</button></h1>
+  <h1 class="band__title"><button type="button" class="board-title" id="board-title" title="Rename the board" aria-describedby="board-title-hint">My board</button></h1>
   <ul class="status" aria-label="Status">
-    <li class="status__item" id="status-saved" data-state="ok"><svg class="icon icon--small" aria-hidden="true"><use href="#i-check" id="status-saved-icon"/></svg><span class="status__text" id="status-saved-text">Saved</span><span class="flap flap--small status__clock" id="status-saved-clock" aria-hidden="true"></span><span class="sr-only" id="status-saved-time"></span></li>
-    <li class="status__item" id="status-offline" hidden><svg class="icon icon--small" aria-hidden="true"><use href="#i-plane" id="status-offline-icon"/></svg><span class="status__text" id="status-offline-text">Offline ready</span></li>
-    <li class="status__item" id="status-tabs" hidden><span class="flap flap--small" id="status-tabs-flap" aria-hidden="true"></span><span class="status__text" id="status-tabs-text">tab open</span></li>
+    <li class="status__item status__item--past" data-state="warning"><svg class="icon icon--small" aria-hidden="true"><use href="#i-history"/></svg><span class="status__text">Viewing the past</span></li>
+    <li class="status__item" id="status-saved" data-state="ok"><button type="button" class="status__button" data-section="hood-saved"><svg class="icon icon--small" aria-hidden="true"><use href="#i-check" id="status-saved-icon"/></svg><span class="status__text" id="status-saved-text">Saved</span><span class="flap flap--small status__clock" id="status-saved-clock" aria-hidden="true"></span><span class="sr-only" id="status-saved-time"></span></button></li>
+    <li class="status__item" id="status-offline" hidden><button type="button" class="status__button" data-section="hood-offline"><svg class="icon icon--small" aria-hidden="true"><use href="#i-plane" id="status-offline-icon"/></svg><span class="status__text" id="status-offline-text">Offline ready</span></button></li>
+    <li class="status__item" id="status-tabs" hidden><button type="button" class="status__button" data-section="hood-tabs"><span class="flap flap--small" id="status-tabs-flap" aria-hidden="true"></span><span class="status__text" id="status-tabs-text">tab open</span></button></li>
   </ul>
   <div class="band__tools">
     <div class="search">
@@ -80,14 +81,14 @@
     <button type="button" class="tool" id="redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg><span class="sr-only">Redo</span></button>
     <button type="button" class="tool tool--label" id="history-toggle" title="History" aria-expanded="false" aria-controls="history"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="tool__label">History</span></button>
     <button type="button" class="tool tool--label" id="assistant-toggle" title="Assistant" aria-expanded="false" aria-controls="assistant"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span class="tool__label">Assistant</span></button>
-    <button type="button" class="tool tool--label" id="hood-toggle" title="Under the hood" aria-expanded="false" aria-controls="hood"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg><span class="tool__label">Under the hood</span></button>
+    <button type="button" class="tool tool--label" id="hood-toggle" title="Under the hood" aria-expanded="false" aria-controls="hood"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg><span class="tool__label"><span class="tool__label-long">Under the hood</span><span class="tool__label-short" aria-hidden="true">Hood</span></span></button>
     <button type="button" class="button button--primary" id="new-card" title="New card (N)" aria-keyshortcuts="N"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="button__label">New card</span><kbd class="button__key" aria-hidden="true">N</kbd></button>
   </div>
 </header>
 
 <noscript><p class="noscript">Docket runs entirely in your browser, so it needs JavaScript. Turn JavaScript on and reload to use the board.</p></noscript>
 
-<p class="search-result" id="search-result" hidden><span id="search-result-text"></span> <button type="button" class="link-button" id="search-clear">Clear search</button></p>
+<section class="search-result" id="search-result" aria-label="Search results" hidden><span id="search-result-text"></span> <button type="button" class="link-button" id="search-clear">Clear search</button></section>
 
 <nav class="switcher" id="switcher" aria-label="Columns"></nav>
 
@@ -99,7 +100,7 @@
       <h2 class="hood__title" id="hood-title" tabindex="-1">Under the hood</h2>
       <button type="button" class="tool" data-action="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="sr-only">Close Under the hood</span></button>
     </div>
-    <p class="hood__lede">Read live from this browser. None of it comes from a server, because Docket doesn’t have one. Press <kbd>?</kbd> for the keyboard shortcuts.</p>
+    <p class="hood__lede">Read live from this browser. None of it comes from a server, because Docket doesn’t have one.<span class="keys-only"> Press <kbd>?</kbd> for the keyboard shortcuts.</span></p>
 
     <section class="hood__section">
       <h3 id="hood-journal" tabindex="-1">Journal</h3>
@@ -139,7 +140,7 @@
       <dl class="facts">
         <div class="facts__row"><dt>Tabs</dt><dd data-fact="tabs"></dd></div>
         <div class="facts__row"><dt>Last change from another tab</dt><dd data-fact="remote"></dd></div>
-        <div class="facts__row"><dt>Undo history</dt><dd data-fact="history"></dd></div>
+        <div class="facts__row"><dt>Undo steps in this tab</dt><dd data-fact="history"></dd></div>
       </dl>
       <p class="hood__actions"><a class="button button--quiet" href="./" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>Open Docket in another tab</a></p>
     </section>
@@ -149,7 +150,7 @@
       <p class="hood__note">Link two devices directly, with no server, or carry a sync file between them. Changes made on both while apart are merged, not overwritten.</p>
       <dl class="facts">
         <div class="facts__row"><dt>This device</dt><dd data-fact="device"></dd></div>
-        <div class="facts__row"><dt>History</dt><dd data-fact="ops"></dd></div>
+        <div class="facts__row"><dt>Changes kept</dt><dd data-fact="ops"></dd></div>
         <div class="facts__row"><dt>Linked</dt><dd data-fact="link"></dd></div>
       </dl>
       <div class="hood__actions">
@@ -169,8 +170,11 @@
         <button type="button" class="button button--quiet" data-action="share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Copy a share link</button>
       </div>
       <div class="hood__risk">
-        <p class="hood__note">Start again from the sample cards. This replaces every card on the board, and can be undone.</p>
-        <button type="button" class="button button--risky" data-action="reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Replace with the sample board</button>
+        <p class="hood__note">Start again: remove every card and keep the columns, or replace the whole board with the sample cards. Both can be undone.</p>
+        <div class="hood__actions">
+          <button type="button" class="button button--risky" data-action="empty"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Remove every card</button>
+          <button type="button" class="button button--risky" data-action="reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Replace with the sample board</button>
+        </div>
       </div>
       <div class="hood__file" data-file-save hidden>
         <p class="hood__note" data-fact="file"></p>
@@ -182,7 +186,7 @@
       </div>
     </section>
 
-    <section class="hood__section">
+    <section class="hood__section keys-only">
       <h3 id="hood-keys" tabindex="-1">Keyboard</h3>
       <dl class="keys">
         <div class="keys__row"><dt><kbd>N</kbd></dt><dd>New card</dd></div>
@@ -191,7 +195,7 @@
         <div class="keys__row"><dt><kbd>Space</kbd></dt><dd>Pick up a card, then drop it</dd></div>
         <div class="keys__row"><dt>Arrow keys</dt><dd>Move between cards, or move a card you picked up</dd></div>
         <div class="keys__row"><dt><kbd>Esc</kbd></dt><dd>Cancel a move, or close what is open. A card you are editing keeps your changes.</dd></div>
-        <div class="keys__row"><dt><kbd>Delete</kbd></dt><dd>Delete the focused card (<kbd>Backspace</kbd> on a Mac)</dd></div>
+        <div class="keys__row"><dt><kbd>Delete</kbd></dt><dd>Delete the focused card <span class="nowrap">(<kbd>Backspace</kbd> on a Mac)</span></dd></div>
         <div class="keys__row"><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo (<kbd>Cmd</kbd> <kbd>Z</kbd> on a Mac)</dd></div>
         <div class="keys__row"><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd></div>
         <div class="keys__row"><dt><kbd>H</kbd></dt><dd>Step back through time</dd></div>
@@ -206,7 +210,7 @@
       <button type="button" class="tool" data-action="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="sr-only">Close History</span></button>
     </div>
     <p class="hood__lede" data-history="lede">Worked out in this browser from every change saved on this device.</p>
-    <p class="hood__actions"><button type="button" class="button button--primary" data-action="travel" title="Step back through time (H)" aria-keyshortcuts="H"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Step back through time</button></p>
+    <p class="hood__actions"><button type="button" class="button button--quiet" data-action="travel" title="Step back through time (H)" aria-keyshortcuts="H"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Step back through time</button></p>
     <div data-insights></div>
   </aside>
 

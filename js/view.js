@@ -22,6 +22,7 @@ import { setFlap, flapCount } from './flap.js';
  *   onRenameColumn: (columnId: string, title: string) => void,
  *   onAddColumn: () => void,
  *   canSuggest?: () => boolean,
+ *   suggestEngine?: () => 'device' | 'claude' | null,
  *   onSuggestSteps?: (cardId: string, values: { title: string, notes: string }) => Promise<string[]>,
  * }} Handlers
  */
@@ -135,6 +136,7 @@ export function createView({ root, switcher, handlers }) {
     );
 
     menuButton.addEventListener('click', () => toggleMenu(id, Boolean(menu.hidden)));
+    section.querySelector('.column__title')?.addEventListener('dblclick', () => startColumnRename(id));
     menu.addEventListener('click', (event) => {
       const item = /** @type {HTMLElement} */ (event.target).closest('[data-command]');
       if (!(item instanceof HTMLButtonElement) || item.disabled) return;
@@ -266,6 +268,7 @@ export function createView({ root, switcher, handlers }) {
     const select = /** @type {HTMLSelectElement} */ (h('select', { class: 'select', id: 'e-column', name: 'column' }));
     const error = h('p', { class: 'editor__error', id: 'e-title-error', hidden: true }, 'A card needs a title.');
     const titleCount = lengthHint(title);
+    const viaClaude = handlers.suggestEngine?.() === 'claude';
     const meta = h('p', { class: 'editor__meta' });
     const form = /** @type {HTMLFormElement} */ (h('form', { class: 'editor', novalidate: true },
       h('label', { class: 'sr-only', for: 'e-title' }, 'Card title'),
@@ -275,7 +278,9 @@ export function createView({ root, switcher, handlers }) {
       h('label', { class: 'editor__label', for: 'e-notes' }, 'Notes'),
       notes,
       handlers.canSuggest?.() ? h('div', { class: 'editor__assist' },
-        h('button', { type: 'button', class: 'button button--quiet', dataset: { editor: 'suggest' } }, icon('sparkle'), 'Suggest steps'),
+        // Claude runs on Anthropic's servers, so the button says so before the card leaves.
+        h('button', { type: 'button', class: 'button button--quiet', dataset: { editor: 'suggest' } }, icon('sparkle'), viaClaude ? 'Suggest steps with Claude' : 'Suggest steps'),
+        viaClaude ? h('span', { class: 'editor__assist-note' }, 'Sends this card to Anthropic.') : null,
         h('span', { class: 'editor__assist-status', role: 'status' }),
       ) : null,
       h('div', { class: 'editor__field' },
@@ -577,15 +582,13 @@ export function createView({ root, switcher, handlers }) {
       });
       return button;
     }));
+    // A new column may have scrolled the board; the tabs follow what is on screen.
+    if (switcher.offsetParent) requestAnimationFrame(() => markCurrent({ reveal: true }));
   }
 
-  let ticking = false;
-  root.addEventListener('scroll', () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      const box = root.getBoundingClientRect();
+  /** Marks the switcher tab of the column nearest the board's left edge. */
+  function markCurrent({ reveal = false } = {}) {
+    const box = root.getBoundingClientRect();
       let best = '';
       let bestDistance = Infinity;
       for (const [id, el] of columnEls) {
@@ -596,7 +599,17 @@ export function createView({ root, switcher, handlers }) {
           best = id;
         }
       }
-      for (const item of switcher.children) item.setAttribute('aria-current', String(item.getAttribute('data-column') === best));
+    for (const item of switcher.children) item.setAttribute('aria-current', String(item.getAttribute('data-column') === best));
+    if (reveal) switcher.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+
+  let ticking = false;
+  root.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      markCurrent({ reveal: true });
     });
   }, { passive: true });
 

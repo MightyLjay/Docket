@@ -176,6 +176,31 @@ test('insights measure cycle time, time per column and throughput', () => {
   assert.equal(result.flow.at(-1).counts.length, 3);
 });
 
+test('a column added after Done does not take its place as done', () => {
+  const now = new Date(2026, 0, 20, 12).getTime();
+  const a = device('A');
+  const [todo, doing, done] = a.board.columns.map((c) => c.id);
+  const t0 = now - 4 * DAY;
+  a.commit({ type: 'column/add', column: { id: 'wait', title: 'Waiting on others' }, index: 3, at: t0 });
+  a.commit({ type: 'card/add', card: { id: 'k', title: 'Ship it', createdAt: t0 }, columnId: todo, at: t0 });
+  a.commit({ type: 'card/move', cardId: 'k', toColumnId: done, toIndex: 0, at: t0 + DAY });
+  a.commit({ type: 'card/add', card: { id: 'w', title: 'Chase reply', createdAt: t0 }, columnId: 'wait', at: t0 + DAY });
+
+  const result = insights(a.ops, { now, days: 7 });
+  assert.equal(result.done.title, 'Done');
+  assert.equal(result.throughput.reduce((s, d) => s + d.count, 0), 1);
+  // The finished card is not waiting; the card in the column after Done is.
+  assert.deepEqual(result.aging.map((x) => x.cardId), ['w']);
+  assert.equal(result.cycle.samples, 1);
+  void doing;
+});
+
+test('with no column named like Done, the last column counts', () => {
+  const a = device('A');
+  const last = a.board.columns.at(-1);
+  a.commit({ type: 'column/rename', columnId: last.id, title: 'Shelf', at: Date.now() });
+  assert.equal(insights(a.ops).done.title, 'Shelf');
+});
 test('a live update with only new operations counts as related', () => {
   assert.equal(rootOf([{ id: 'AAAA:5', clock: 5, device: 'AAAA', action: { type: 'board/rename', title: 'x' } }]), '');
   assert.equal(rootOf([{ id: 'AAAA:5', clock: 5, device: 'AAAA', action: { type: 'board/rename', title: 'x' } }, genesisOp()]), genesisOp().id);

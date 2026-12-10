@@ -81,6 +81,8 @@ const state = {
   savedAt: 0,
   savedBy: '',
   query: '',
+  /** Dismisses the "Your search hides it" message, if it is showing. @type {null | (() => void)} */
+  dismissSearchToast: null,
   pending: 0,
   reloadQueued: false,
   /** @type {HistoryItem[]} */
@@ -132,7 +134,7 @@ const view = createView({
       const where = column ? column.title : 'the column';
       // A card the search leaves out would seem to vanish, so say where it went.
       if (state.query.trim() && !matches(/** @type {any} */ ({ title, notes: '' }), state.query)) {
-        toast(`Added to ${where}. Your search hides it.`, { action: 'Clear search', onAction: () => clearSearch() });
+        state.dismissSearchToast = toast(`Added to ${where}. Your search hides it.`, { action: 'Clear search', onAction: () => clearSearch() });
       } else {
         speak(`Added to ${where}.`);
       }
@@ -142,6 +144,7 @@ const view = createView({
     onRenameColumn: (columnId, title) => { dispatch({ type: 'column/rename', columnId, title }); },
     onAddColumn: () => addColumn(state.board.columns.length),
     canSuggest: () => Boolean(ai.engine()),
+    suggestEngine: () => ai.engine(),
     onSuggestSteps: (cardId, values) => ai.steps(values),
   },
 });
@@ -534,10 +537,15 @@ async function hoodAction(action, payload) {
       return;
     }
     const result = await dispatch({ type: 'board/replace', board, reason: 'import' });
-    if (result?.changed) toastUndo(`Imported “${board.title}” with ${plural(cardCount(board), 'card')}.`);
+    if (result?.changed) toastUndo(`Imported “${board.title}” with ${plural(cardCount(board), 'card')}. History can take you back further.`, { sticky: true });
+    else if (!travel.active()) toast('Nothing changed: that file matches this board.');
   } else if (action === 'reset') {
     const result = await dispatch({ type: 'board/replace', board: sampleBoard(sampleIds(), 0), reason: 'reset' });
-    if (result?.changed) toastUndo('The board is back to the sample cards.');
+    if (result?.changed) toastUndo('The board is back to the sample cards. History can take you back further.', { sticky: true });
+  } else if (action === 'empty') {
+    const empty = { ...state.board, cards: {}, columns: state.board.columns.map((c) => ({ ...c, cardIds: [] })) };
+    const result = await dispatch({ type: 'board/replace', board: empty, reason: 'empty' });
+    if (result?.changed) toastUndo('Removed every card and kept the columns. History can take you back further.', { sticky: true });
   } else if (action === 'persist') {
     const granted = await navigator.storage?.persist?.().catch(() => false);
     toast(granted
@@ -616,8 +624,12 @@ function render(options = {}) {
 function updateSearchResult() {
   const query = state.query.trim();
   els.searchResult.hidden = !query;
-  if (!query) return;
+  if (!query) {
+    els.board.classList.remove('has-no-matches');
+    return;
+  }
   const found = els.board.querySelectorAll('.card:not([hidden])').length;
+  els.board.classList.toggle('has-no-matches', !found);
   els.searchResultText.textContent = found
     ? `${plural(found, 'card')} ${found === 1 ? 'matches' : 'match'} “${query}”.`
     : `No cards match “${query}”.`;
@@ -626,6 +638,8 @@ function updateSearchResult() {
 /** Empties the search box and shows every card again. */
 function clearSearch() {
   if (!state.query && !els.search.value) return;
+  state.dismissSearchToast?.();
+  state.dismissSearchToast = null;
   els.search.value = '';
   state.query = '';
   render();
@@ -729,6 +743,10 @@ function wire() {
       }
     }
   });
+
+  for (const button of document.querySelectorAll('.status__button')) {
+    button.addEventListener('click', () => hood.setOpen(true, { section: /** @type {HTMLElement} */ (button).dataset.section }));
+  }
 
   els.searchClear.addEventListener('click', () => {
     clearSearch();
@@ -867,6 +885,10 @@ function globalKeys(event) {
   }
   if (event.key === 'Escape') {
     view.closeMenus();
+    if (travel.active() && !event.defaultPrevented) {
+      event.preventDefault();
+      travel.stop();
+    }
     return;
   }
   if (typing || mod || event.altKey) return;
@@ -896,7 +918,6 @@ function newCard() {
   const focused = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('.column') || null);
   const columnId = focused?.dataset.id || state.board.columns[0]?.id;
   if (!columnId) return;
-  clearSearch();
   view.openComposer(columnId);
 }
 
@@ -1199,9 +1220,10 @@ function speak(message) {
  * more changes came after it, the toolbar's Undo is the way back.
  * @param {string} message
  */
-function toastUndo(message) {
+function toastUndo(message, { sticky = false } = {}) {
   const item = state.undo.at(-1);
   toast(message, {
+    sticky,
     action: 'Undo',
     onAction: () => {
       if (item && state.undo.at(-1) === item) undo();
@@ -1241,6 +1263,7 @@ function toast(message, { action, onAction, sticky = false } = {}) {
   card.addEventListener('focusout', arm);
   els.toasts.replaceChildren(card);
   arm();
+  return dismiss;
 }
 
 /* ---------- Helpers ---------- */

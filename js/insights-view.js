@@ -22,18 +22,22 @@ const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'num
  */
 export function renderInsights(root, data, { onFocusCard }) {
   const finished = data.throughput.reduce((sum, d) => sum + d.count, 0);
-  const middle = data.columns.slice(1, -1).reduce((sum, c) => sum + c.cards, 0);
+  // In progress: every column but the first and the one that counts as done.
+  const middle = data.columns.filter((c, i) => i > 0 && c.id !== data.done?.id).reduce((sum, c) => sum + c.cards, 0);
   const days = data.throughput.length;
 
   const sections = [
     h('dl', { class: 'stats' },
-      stat(`Finished, last ${days} days`, String(finished), ''),
+      stat(`Finished, ${days} days`, String(finished), ''),
       data.cycle.medianDays === null
-        ? stat('Typical time to finish', '–', '', 'Shows once a card is finished')
-        : stat('Typical time to finish', formatDays(data.cycle.medianDays).value, formatDays(data.cycle.medianDays).unit),
-      stat('In progress now', String(middle), ''),
+        ? stat('Typical finish', '–', '', 'Shows once a card you added is finished')
+        : stat('Typical finish', formatDays(data.cycle.medianDays).value, formatDays(data.cycle.medianDays).unit),
+      stat('In progress', String(middle), ''),
     ),
   ];
+  if (data.done) {
+    sections.push(h('p', { class: 'hood__note insights__done' }, `Counting “${data.done.title}” as finished: the column named like Done, or the last column when none is.`));
+  }
 
   if (!data.since) {
     sections.push(h('p', { class: 'hood__note' }, 'Nothing to measure yet. Add and move a few cards, and this fills in as you work.'));
@@ -74,7 +78,7 @@ export function renderInsights(root, data, { onFocusCard }) {
       })),
     ));
   }
-  sections.push(h('p', { class: 'hood__note' }, `The last column counts as done. Measured from ${plural(data.total, 'card')} and every change since ${day.format(data.since)}.`));
+  sections.push(h('p', { class: 'hood__note' }, `Measured from ${plural(data.total, 'card')} and every change since ${day.format(data.since)}.`));
   root.replaceChildren(...sections);
 }
 
