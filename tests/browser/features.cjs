@@ -136,9 +136,11 @@ async function openHood(page) {
     check('History opens', await a.locator('#history').isVisible());
     const stats = await a.evaluate(() => [...document.querySelectorAll('#history .stat')].map((s) => s.textContent));
     check('three figures', stats.length === 3, stats.join(' | '));
-    check('one card finished in 14 days', stats[0] === 'Finished in 14 days1', stats[0]);
-    check('two charts are drawn', (await a.locator('#history .chart svg').count()) === 2);
-    check('each chart has a table view', (await a.locator('#history details.table-view').count()) === 2);
+    check('one card finished in the last 14 days', stats[0] === 'Finished, last 14 days1', stats[0]);
+    check('the finished-per-day chart is drawn', (await a.locator('#history .chart svg').count()) === 1);
+    check('it has a table view', (await a.locator('#history details.table-view').count()) === 1);
+    // A board with one day of history has nothing to plot over time yet, so it says so.
+    check('the column chart explains it fills in from tomorrow', /fills in from tomorrow/.test(await a.locator('#history [aria-labelledby="insights-flow"]').textContent()));
     check('time in each column lists every column', (await a.locator('#history .bars li').count()) === 3);
     await a.hover('#history .chart__hit >> nth=13');
     await settle(a, 100);

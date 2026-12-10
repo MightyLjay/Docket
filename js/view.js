@@ -42,6 +42,8 @@ export function createView({ root, switcher, handlers }) {
   const cardEls = new Map();
   /** @type {Map<string, string>} */
   const drafts = new Map();
+  /** Cards each column shows: all of them, or the matches during a search. @type {Map<string, number>} */
+  const visibleCounts = new Map();
   /** @type {Board | null} */
   let current = null;
   let query = '';
@@ -84,6 +86,7 @@ export function createView({ root, switcher, handlers }) {
         el.remove();
         columnEls.delete(id);
         drafts.delete(id);
+        visibleCounts.delete(id);
       }
     }
     for (const [id, el] of cardEls) {
@@ -181,8 +184,12 @@ export function createView({ root, switcher, handlers }) {
     }
 
     const count = column.cardIds.length;
+    // During a search the board counts what it shows, like a departures board
+    // that only lists the trains you asked about.
+    const shownCount = query.trim() ? visible : count;
+    visibleCounts.set(id, shownCount);
     const flap = /** @type {HTMLElement} */ (el.querySelector('.flap--count'));
-    const text = flapCount(count);
+    const text = flapCount(shownCount);
     if (flap.dataset.value !== text) {
       setFlap(flap, text, { animate: !firstRender && flap.dataset.value !== undefined });
       flap.dataset.value = text;
@@ -551,14 +558,15 @@ export function createView({ root, switcher, handlers }) {
 
   /** @param {Board} board */
   function updateSwitcher(board) {
-    const signature = board.columns.map((c) => `${c.id}:${c.title}:${c.cardIds.length}`).join('|');
+    const shown = (/** @type {Column} */ column) => visibleCounts.get(column.id) ?? column.cardIds.length;
+    const signature = board.columns.map((c) => `${c.id}:${c.title}:${shown(c)}`).join('|');
     if (switcher.dataset.signature === signature) return;
     switcher.dataset.signature = signature;
     const activeId = switcher.querySelector('[aria-current="true"]')?.getAttribute('data-column') || board.columns[0]?.id;
     switcher.replaceChildren(...board.columns.map((column) => {
       const button = h('button', { type: 'button', class: 'switcher__item', dataset: { column: column.id }, 'aria-current': String(column.id === activeId) },
         h('span', { class: 'switcher__name' }, column.title),
-        h('span', { class: 'switcher__count' }, String(column.cardIds.length)),
+        h('span', { class: 'switcher__count' }, flapCount(shown(column))),
       );
       button.addEventListener('click', () => {
         columnEls.get(column.id)?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });

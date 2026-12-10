@@ -11,6 +11,7 @@ import { plural } from './store.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SERIES = 8;
+const DAY = 24 * 60 * 60 * 1000;
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -26,8 +27,10 @@ export function renderInsights(root, data, { onFocusCard }) {
 
   const sections = [
     h('dl', { class: 'stats' },
-      stat(`Finished in ${days} days`, String(finished), ''),
-      stat('Typical time to finish', data.cycle.medianDays === null ? '–' : formatDays(data.cycle.medianDays).value, data.cycle.medianDays === null ? '' : formatDays(data.cycle.medianDays).unit),
+      stat(`Finished, last ${days} days`, String(finished), ''),
+      data.cycle.medianDays === null
+        ? stat('Typical time to finish', '–', '', 'Shows once a card is finished')
+        : stat('Typical time to finish', formatDays(data.cycle.medianDays).value, formatDays(data.cycle.medianDays).unit),
       stat('In progress now', String(middle), ''),
     ),
   ];
@@ -38,14 +41,21 @@ export function renderInsights(root, data, { onFocusCard }) {
     return;
   }
 
+  // A chart with nothing in it looks broken, so until there is something to
+  // draw, each says in a sentence what it will show and when.
+  const doneName = data.done ? data.done.title : 'the last column';
+  const firstDay = data.flow.findIndex((d) => d.day + DAY > data.since);
+  const daysOfHistory = firstDay < 0 ? 0 : data.flow.length - firstDay;
   sections.push(
     section('insights-done', `Finished per day${data.done ? `, into ${data.done.title}` : ''}`,
-      columnChart(data.throughput),
-      tableView(['Day', 'Finished'], data.throughput.map((d) => [weekday.format(d.day), String(d.count)])),
+      ...(finished
+        ? [columnChart(data.throughput), tableView(['Day', 'Finished'], data.throughput.map((d) => [weekday.format(d.day), String(d.count)]))]
+        : [h('p', { class: 'hood__note' }, `Nothing finished in the last ${days} days. Move a card into ${doneName} and it shows here as a bar for that day.`)]),
     ),
     section('insights-flow', 'Cards in each column',
-      ...flowChart(data),
-      tableView(['Day', ...data.columns.map((c) => c.title)], data.flow.map((d) => [weekday.format(d.day), ...d.counts.map(String)])),
+      ...(daysOfHistory >= 2
+        ? [...flowChart(data), tableView(['Day', ...data.columns.map((c) => c.title)], data.flow.map((d) => [weekday.format(d.day), ...d.counts.map(String)]))]
+        : [h('p', { class: 'hood__note' }, `This shows how many cards sat in each column, day by day. The history here starts on ${day.format(data.since)}, so it fills in from tomorrow.`)]),
     ),
     section('insights-time', 'Average time in each column',
       timeBars(data),
@@ -78,8 +88,9 @@ function section(id, title, ...children) {
 }
 
 /** @param {string} label @param {string} value @param {string} unit */
-function stat(label, value, unit) {
-  return h('div', { class: 'stat' }, h('dt', {}, label), h('dd', {}, value, unit ? h('span', { class: 'stat__unit' }, ` ${unit}`) : ''));
+function stat(label, value, unit, note = '') {
+  return h('div', { class: 'stat' }, h('dt', {}, label),
+    h('dd', {}, value, unit ? h('span', { class: 'stat__unit' }, ` ${unit}`) : '', note ? h('span', { class: 'stat__note' }, note) : ''));
 }
 
 /** @param {number} days */

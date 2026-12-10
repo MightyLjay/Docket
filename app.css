@@ -71,9 +71,9 @@
     --board: #08090b;
     --board-2: #1b1e23;
     --band-line: #2f343b;
-    --band-edge: #262a30;
+    --band-edge: #3a3f46;
     --flap: #31363e;
-    --ground: #0f1114;
+    --ground: #14171b;
     --surface: #1a1d22;
     --surface-2: #22262c;
     --hover: rgb(255 255 255 / 0.06);
@@ -283,7 +283,7 @@ kbd {
 .band__title {
   margin: 0;
   min-width: 0;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -345,6 +345,9 @@ kbd {
 .status__item[data-state="ok"] .icon { color: var(--ok-band); }
 .status__item[data-state="warning"],
 .status__item[data-state="offline"] { color: var(--yellow); }
+/* A warning keeps its word at every width: colour is never the only signal. */
+.status__item[data-state="warning"] .status__text,
+.status__item[data-state="offline"] .status__text { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
 
 .band__tools {
   margin-left: auto;
@@ -381,6 +384,23 @@ kbd {
 .search__input:focus + .search__key,
 .search__input:not(:placeholder-shown) + .search__key { display: none; }
 
+/* While a search is on: one line under the band with what it found. */
+.search-result {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  min-height: 40px;
+  padding: 6px max(24px, env(safe-area-inset-right)) 6px max(24px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.search-result .link-button { min-height: 28px; }
+
 /* ---------- Buttons ---------- */
 
 .tool {
@@ -403,8 +423,9 @@ kbd {
 
 .band .tool { color: var(--band-ink); }
 .band .tool:hover:not(:disabled) { background: var(--board-2); color: var(--band-ink); }
+/* An open panel's toggle is outlined in yellow, so New card stays the one solid yellow action. */
 .band .tool[aria-expanded="true"],
-.band .tool[aria-expanded="true"]:hover { background: var(--yellow); color: var(--yellow-ink); }
+.band .tool[aria-expanded="true"]:hover { background: var(--board-2); color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
 .tool__label { font-weight: 600; }
 
 .button {
@@ -428,6 +449,22 @@ kbd {
 .button--quiet:hover { background: var(--surface-2); }
 .button--danger { padding: 0 10px; background: transparent; color: var(--danger); }
 .button--danger:hover { background: var(--danger-tint); }
+/* For actions that replace the board: quiet, but in the danger ink so they never pass for an export. */
+.button--risky { background: var(--surface); border-color: var(--danger); color: var(--danger); }
+.button--risky:hover { background: var(--danger-tint); }
+.button:disabled { opacity: 0.4; cursor: not-allowed; }
+.button--primary:disabled { background: var(--yellow); }
+
+/* The shortcut, set on the yellow button like a keycap. */
+.button__key {
+  min-width: 0;
+  margin-left: 2px;
+  padding: 0 5px;
+  border-color: rgb(21 23 26 / 0.35);
+  background: transparent;
+  color: var(--yellow-ink);
+  font-size: 0.6875rem;
+}
 
 .link-button {
   padding: 0;
@@ -505,7 +542,8 @@ kbd {
 }
 .column__title .rename { width: 100%; font-family: var(--font-ui); font-size: 0.9375rem; letter-spacing: 0; }
 
-.column__menu-button { color: var(--ink-2); }
+/* A full 40px target (44px on phones); the dots stay where they were, flush with the rule. */
+.column__menu-button { min-width: 40px; height: 40px; margin-right: -10px; color: var(--ink-2); }
 
 .menu {
   position: absolute;
@@ -697,6 +735,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .editor__assist-status { font-size: 0.8125rem; color: var(--ink-2); }
 .card__progress { display: block; margin-top: 6px; font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .editor__meta { margin: 0; font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.editor__meta:empty { display: none; }
 .editor__error { margin: 0; color: var(--danger); font-size: 0.8125rem; font-weight: 600; }
 .editor__actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
 
@@ -801,6 +840,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
   border-radius: var(--radius);
 }
 .journal-wrap:focus-visible { outline-offset: 2px; }
+.journal-wrap:has(tbody:empty) { display: none; }
 .journal { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.35; }
 .journal th {
   position: sticky;
@@ -903,6 +943,10 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.875rem; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--ink); }
 .hood__file { margin-top: 16px; }
+/* Replacing the board sits apart from the safe actions, below a hairline. */
+.hood__risk { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hood__risk .hood__note { margin-top: 0; }
+.facts__or { white-space: normal; }
 
 /* ---------- Flow insights ---------- */
 
@@ -911,6 +955,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .stat dt { color: var(--ink-2); font-size: 0.75rem; line-height: 1.3; }
 .stat dd { margin: 4px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.1; }
 .stat__unit { font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); }
+.stat__note { display: block; margin-top: 4px; color: var(--ink-2); font-size: 0.75rem; font-weight: 400; line-height: 1.3; }
 
 .chart { position: relative; margin-top: 10px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -1092,14 +1137,18 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 
 /* ---------- Smaller screens ---------- */
 
-/* The band gives way in steps so the board's name keeps room: status words
-   and the History and Assistant labels, then the Under the hood label, then a
-   second row for search, then the phone layout. */
+/* The band gives way in steps so the board's name keeps room: the status
+   words (a warning keeps its word), then the Under the hood label, then the
+   History and Assistant labels, then a second row for search, then the phone
+   layout. Measured: all labels and words need 1501px, three labels 1323px,
+   History and Assistant labels 1207px. */
 @media (max-width: 1599px) {
   .status__text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .status { gap: 12px; }
-  #history-toggle .tool__label,
-  #assistant-toggle .tool__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+@media (max-width: 1439px) {
+  #hood-toggle .tool__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (max-width: 1279px) {
@@ -1149,7 +1198,9 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
   .status { order: 5; margin-top: 8px; }
   .search__input { padding-right: 10px; }
   .button__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .search__key { display: none; }
+  .search__key, .button__key { display: none; }
+  .search-result { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+  .column__menu-button { min-width: 44px; height: 44px; margin-block: -2px; }
 
   .switcher {
     flex: none;

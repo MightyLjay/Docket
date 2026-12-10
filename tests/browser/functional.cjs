@@ -167,12 +167,33 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     const visible = await a.locator('.card:not([hidden])').count();
     check('search filters cards', visible > 0 && visible < 7, `${visible} visible`);
     check('search result announced', /match/.test(await said(a, '#polite')), await said(a, '#polite'));
+    check('the search line says what it found', !(await a.locator('#search-result').isHidden()) && /match “offline”/.test(await said(a, '#search-result-text')), await said(a, '#search-result-text'));
+    check('column counts follow the matches during a search', await a.evaluate(() => [...document.querySelectorAll('.column')]
+      .every((c) => Number(c.querySelector('.flap--count').dataset.value) === c.querySelectorAll('.card:not([hidden])').length)), await counts(a));
     await a.keyboard.type('zzzz');
     await settle(a, 100);
     check('no-match message shows in columns', await a.evaluate(() => [...document.querySelectorAll('.column__empty')].some((p) => getComputedStyle(p).display !== 'none' && p.textContent === 'No matching cards')));
     await a.keyboard.press('Escape');
     await settle(a, 100);
     check('Escape clears search', (await a.locator('.card:not([hidden])').count()) === 7);
+    check('the search line goes with it', await a.locator('#search-result').isHidden());
+
+    // A card added while a search hides it must not seem to vanish.
+    await a.fill('#search', 'offline');
+    await settle(a, 200);
+    await a.locator('.column').first().locator('.add-card').click();
+    await a.keyboard.type('Hidden by the search');
+    await a.keyboard.press('Enter');
+    await settle(a, 300);
+    const hiddenToast = await a.locator('.toast').last().textContent();
+    check('a card the search hides says so', /Your search hides it/.test(hiddenToast), hiddenToast);
+    await a.locator('.toast__action', { hasText: 'Clear search' }).last().click();
+    await settle(a, 200);
+    check('Clear search shows every card again', (await a.locator('.card:not([hidden])').count()) === 8 && (await a.locator('#search-result').isHidden()));
+    await a.locator('body').click({ position: { x: 600, y: 700 } });
+    await a.keyboard.press('Control+z');
+    await settle(a, 300);
+    check('undo takes the test card away again', (await a.locator('.card').count()) === 7, String(await a.locator('.card').count()));
   });
 
   await step('column menu', async () => {

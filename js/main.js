@@ -7,7 +7,7 @@
  * transaction. When the save returns, the saved board becomes the board on
  * screen, so a change another tab made in the meantime is never lost.
  */
-import { apply, replaceSteps, sampleBoard, sampleIds, validateBoard, exportBoard, cardCount, plural, cleanLine, LIMITS } from './store.js';
+import { apply, replaceSteps, sampleBoard, sampleIds, validateBoard, exportBoard, cardCount, plural, cleanLine, matches, LIMITS } from './store.js';
 import { openStorage } from './db.js';
 import { insights, isOp, replay, rootOf } from './history.js';
 import { createTravel } from './travel.js';
@@ -52,11 +52,16 @@ const els = {
   assistantToggle: /** @type {HTMLButtonElement} */ ($('#assistant-toggle')),
   travel: $('#travel'),
   wordmark: $('#wordmark-flap'),
+  searchResult: $('#search-result'),
+  searchResultText: $('#search-result-text'),
+  searchClear: $('#search-clear'),
   saved: $('#status-saved'),
+  savedIcon: $('#status-saved-icon'),
   savedText: $('#status-saved-text'),
   savedClock: $('#status-saved-clock'),
   savedTime: $('#status-saved-time'),
   offline: $('#status-offline'),
+  offlineIcon: $('#status-offline-icon'),
   offlineText: $('#status-offline-text'),
   tabs: $('#status-tabs'),
   tabsFlap: $('#status-tabs-flap'),
@@ -67,6 +72,7 @@ const els = {
 };
 
 const tab = makeId().replace(/-/g, '').slice(0, 4).toUpperCase();
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const state = {
   /** @type {Board} */
@@ -123,7 +129,13 @@ const view = createView({
       }
       dispatch({ type: 'card/add', card: { id: makeId(), title, notes: '' }, columnId });
       const column = state.board.columns.find((c) => c.id === columnId);
-      speak(`Added to ${column ? column.title : 'the column'}.`);
+      const where = column ? column.title : 'the column';
+      // A card the search leaves out would seem to vanish, so say where it went.
+      if (state.query.trim() && !matches(/** @type {any} */ ({ title, notes: '' }), state.query)) {
+        toast(`Added to ${where}. Your search hides it.`, { action: 'Clear search', onAction: () => clearSearch() });
+      } else {
+        speak(`Added to ${where}.`);
+      }
       return true;
     },
     onColumnCommand: (columnId, command) => columnCommand(columnId, command),
@@ -342,7 +354,25 @@ async function dispatch(action, { via = 'edit', label = '' } = {}) {
   }
   sync.announce(result.rev);
   afterChange();
+  if (via === 'edit') keepBoard();
   return result;
+}
+
+let keepAsked = false;
+/**
+ * Once the board holds something of yours, asks the browser not to clear it
+ * when space runs low. Most browsers decide without asking you.
+ */
+async function keepBoard() {
+  if (keepAsked || !storage.persistent || !navigator.storage?.persist) return;
+  keepAsked = true;
+  try {
+    if (await navigator.storage.persisted()) return;
+    await navigator.storage.persist();
+  } catch {
+    // The Kept row in Under the hood still shows the answer and offers an export.
+  }
+  hood.refresh();
 }
 
 /** Everything that follows a saved change, whoever made it. */
@@ -491,7 +521,7 @@ function columnCommand(columnId, command) {
  * @param {any} [payload]
  */
 async function hoodAction(action, payload) {
-  if (action === 'export') {
+  if (action === 'export' || action === 'export-copy') {
     const saved = await download(exportBoard(state.board), 'board');
     if (saved) toast(`Exported the board as ${saved}.`);
   } else if (action === 'import' && payload instanceof File) {
@@ -579,6 +609,26 @@ function render(options = {}) {
   const shownTitle = (travel.active() && travel.board()?.title) || state.board.title;
   if (!state.renamingTitle && els.title.textContent !== shownTitle) els.title.textContent = shownTitle;
   document.title = `${shownTitle} · Docket`;
+  updateSearchResult();
+}
+
+/** While a search is on, one line under the band says how many cards it found. */
+function updateSearchResult() {
+  const query = state.query.trim();
+  els.searchResult.hidden = !query;
+  if (!query) return;
+  const found = els.board.querySelectorAll('.card:not([hidden])').length;
+  els.searchResultText.textContent = found
+    ? `${plural(found, 'card')} ${found === 1 ? 'matches' : 'match'} “${query}”.`
+    : `No cards match “${query}”.`;
+}
+
+/** Empties the search box and shows every card again. */
+function clearSearch() {
+  if (!state.query && !els.search.value) return;
+  els.search.value = '';
+  state.query = '';
+  render();
 }
 
 function updateChrome() {
@@ -591,12 +641,14 @@ function updateChrome() {
 
   if (!storage.persistent) {
     els.saved.dataset.state = 'warning';
+    els.savedIcon.setAttribute('href', '#i-alert');
     els.savedText.textContent = 'Not saved';
     els.savedClock.hidden = true;
     els.savedTime.textContent = '';
     els.saved.title = 'This browser blocked storage. Changes last until this tab closes.';
   } else {
     els.saved.dataset.state = 'ok';
+    els.savedIcon.setAttribute('href', '#i-check');
     els.savedText.textContent = 'Saved';
     const time = state.savedAt ? clock.format(state.savedAt) : '';
     // The last save time reads like a departure time, and flips when it changes.
@@ -613,6 +665,8 @@ function updateChrome() {
   const ready = worker.state.status === 'active' && worker.state.controlled;
   els.offline.hidden = online && !ready;
   els.offline.dataset.state = online ? 'ok' : 'offline';
+  // Offline gets its own glyph as well as its colour, and keeps its word at every width.
+  els.offlineIcon.setAttribute('href', online ? '#i-plane' : '#i-plane-off');
   els.offlineText.textContent = online ? 'Offline ready' : 'Offline';
   els.offline.title = online
     ? 'Docket is cached in this browser and opens with no connection.'
@@ -625,6 +679,9 @@ function updateChrome() {
     els.tabsFlap.dataset.value = text;
   }
   els.tabsText.replaceChildren(h('span', { class: 'sr-only' }, `${tabs} `), tabs === 1 ? 'tab open' : 'tabs open');
+  els.tabs.title = tabs === 1
+    ? '1 tab open. Open Docket in another tab and the two stay in step.'
+    : `${tabs} tabs open, kept in step: a change in one shows in the others.`;
   els.tabs.hidden = !sync.countable;
 }
 
@@ -666,13 +723,16 @@ function wire() {
     if (event.key === 'Escape') {
       event.preventDefault();
       if (els.search.value) {
-        els.search.value = '';
-        state.query = '';
-        render();
+        clearSearch();
       } else {
         els.board.focus();
       }
     }
+  });
+
+  els.searchClear.addEventListener('click', () => {
+    clearSearch();
+    els.search.focus();
   });
 
   els.board.addEventListener('click', (event) => {
@@ -775,6 +835,8 @@ function cardKeys(event) {
     }
     case 'Delete':
     case 'Backspace':
+      // Backspace deletes only on a Mac, whose keyboards often have no Delete key.
+      if (event.key === 'Backspace' && !isMac) break;
       event.preventDefault();
       deleteCard(cardId);
       break;
@@ -834,11 +896,7 @@ function newCard() {
   const focused = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('.column') || null);
   const columnId = focused?.dataset.id || state.board.columns[0]?.id;
   if (!columnId) return;
-  if (state.query) {
-    els.search.value = '';
-    state.query = '';
-    render();
-  }
+  clearSearch();
   view.openComposer(columnId);
 }
 
@@ -864,11 +922,7 @@ async function refreshInsights() {
   renderInsights(els.insights, insights(ops), {
     onFocusCard: (cardId) => {
       historyPanel.setOpen(false, { focus: false });
-      if (state.query) {
-        els.search.value = '';
-        state.query = '';
-        render();
-      }
+      clearSearch();
       view.card(cardId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       view.focusCard(cardId);
     },

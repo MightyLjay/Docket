@@ -104,7 +104,7 @@ typography:
     fontFeature: "'tnum' 1"
   board-name:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "1rem"
+    fontSize: "1.125rem"
     fontWeight: 600
     lineHeight: 1.2
   body:
@@ -328,7 +328,7 @@ components:
 
 Docket reads like the board over a station concourse. A black band runs across the top with the wordmark, the board's name and its live status set as matte split-flap tiles. Below it, on cool concrete, the columns stand side by side like platforms, each under a ruled title and a flap count. You scan it the way you scan a timetable: dense, aligned, numbers in fixed-width figures, nothing padded out for show.
 
-Colour has one job. Departure yellow signals action and movement: the New card button, a card in your hand, a tile mid-flip, the open panel toggle. Everything else is board black, charcoal tiles, warm-white capitals, concrete grey and white cards with hairline borders. Surfaces stay flat until something is picked up.
+Colour has one job. Departure yellow signals action and movement: the New card button, a card in your hand, a tile mid-flip, the outline of an open panel toggle. Everything else is board black, charcoal tiles, warm-white capitals, concrete grey and white cards with hairline borders. Surfaces stay flat until something is picked up.
 
 Motion is how the board shows that a change happened. A count flips when it changes, stepping through the characters in between at 40ms a step and showing yellow while it turns. A card glides to its new slot in 180ms, including when the move came from another tab. The wordmark flips in once when the page loads. Nothing else moves, and with reduced motion everything lands at once. The board refuses the usual task-board look: grey wells, rounded cards with soft shadows, avatar stacks, a purple accent.
 
@@ -345,7 +345,7 @@ Motion is how the board shows that a change happened. A count flips when it chan
 Board black, charcoal tiles, concrete and white, with departure yellow as the only signal colour. Every concourse and board token has a night value (the `-dark` keys), applied under `prefers-color-scheme: dark`.
 
 ### Primary
-- **Departure Yellow** (#f7c948): the primary button, an open band toggle, a tile while it flips, the toast's Undo, the skip link, text selection, the caret and focus ring on the band, and status items that need attention (offline, storage warnings). Hover brightens it to **Lamp Yellow** (#ffd866) and a press deepens it to **Brass** (#e7b733). Text on yellow is always **Board Black** (#15171a).
+- **Departure Yellow** (#f7c948): the primary button, the outline and glyph of an open band toggle, a tile while it flips, the toast's Undo, the skip link, text selection, the caret and focus ring on the band, and status items that need attention (offline, storage warnings). Hover brightens it to **Lamp Yellow** (#ffd866) and a press deepens it to **Brass** (#e7b733). Text on yellow is always **Board Black** (#15171a).
 
 ### Neutral
 The board:
@@ -397,7 +397,7 @@ Charts use a separate categorical set, `--series-1` to `--series-8`, in a fixed 
 - **Label** (600, 0.8125rem, 1.2, 0.06em, uppercase): field labels in the card editor.
 - **Table head** (600, 0.75rem, 1, 0.08em, uppercase): the journal's header row.
 - **Flap count** (600, 0.9375rem, tabular, in tiles): column counts. **Flap small** (0.8125rem) carries the saved time and the open-tab count on the band.
-- **Board name** (system face, 600, 1rem, 1.2): the board's name in the band, cut with an ellipsis at 26ch.
+- **Board name** (system face, 600, 1.125rem, 1.2): the board's name in the band, cut with an ellipsis at 26ch. It is the page's h1, so it stays a step above the 1.0625rem column titles.
 - **Body** (400, 0.9375rem, 1.45): base text, inputs, buttons and toasts.
 - **Card title** (500, 0.9375rem, 1.35): the title on each card.
 - **Body small** (400, 0.875rem, 1.4): panel facts, the notes field, empty columns, the shortcut list.
@@ -415,15 +415,17 @@ One fixed screen: the band on top (64px minimum) and the workspace below it. The
 
 - **Columns:** 304px wide (`col-w`), divided by a 1px hairline with 20px either side (`col-gap`). The first column starts 24px from the left edge, the band's inset too; the board pads 20px above and 24px below.
 - **Column anatomy:** a 40px head holding the title and flap count, ruled underneath in 2px ink with 8px under the text and 12px before the card list. Cards sit 8px apart, and Add a card closes the column in a 44px row.
-- **Under the hood:** a 400px panel docked to the right of the board, padded 20px 24px 48px, with sections 32px apart. Fact rows use a 116px label column.
+- **Under the hood:** a 400px panel docked to the right of the board (up to 420px when it overlays the board below 1100px), padded 20px 24px 48px, with sections 32px apart. Fact rows use a 116px label column.
 - **Rhythm:** even pixels throughout. 8, 12, 20 and 24 carry the structure; 4, 6, 10 and 14 sit inside components.
-- **Targets:** 40px controls on every device; the add rows and phone tabs are 44px.
+- **Targets:** 40px controls on every device, the column menu included; the add rows, the phone tabs and the phone column menus are 44px.
 
 The band gives way in steps (max-width):
-- **1279px:** status words move to screen readers; the icons, the saved time and the tab count stay.
-- **1099px:** the panel overlays the board from the right, up to 420px wide, and tool labels hide.
+- **1599px:** status words move to screen readers; the icons, the saved time and the tab count stay. A warning (Offline, Not saved) keeps its word at every width.
+- **1439px:** the Under the hood label hides.
+- **1279px:** the History and Assistant labels hide, and search narrows to 184px.
+- **1099px:** the panel overlays the board from the right, up to 420px wide.
 - **959px:** the band wraps to two rows: wordmark, name, status, panel toggle and New card, then a full-width search with undo and redo.
-- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; button labels hide.
+- **720px:** the phone layout. Columns are the viewport width less 64px with a 16px gap and snap one at a time; a switcher of tabs with flap counts sits above them; status joins the search row; button labels and the New card keycap hide; the column menu grows to 44px.
 - **480px:** the saved time hides.
 
 Safe-area insets pad the band, board and switcher on phones with a notch.
@@ -458,9 +460,12 @@ Lines do the structural work: 1px hairlines between columns and around cards, a 
 ### Buttons
 - **Shape:** 4px corners, 40px tall, labels at 600 weight, 20px icons with an 8px gap.
 - **Primary:** departure yellow with board black text, padded 0 14px: New card, Done in the card editor, Add card in the composer. Hover turns it lamp yellow, a press turns it brass.
-- **Quiet:** card white with a strong hairline border and ink text, filling pale concrete on hover: Cancel in the composer, and Open Docket in another tab, Export, Import and Reset in the panel.
+- **Quiet:** card white with a strong hairline border and ink text, filling pale concrete on hover: Cancel in the composer, and Open Docket in another tab, Export and Import in the panel.
+- **Risky:** card white with a signal red border and red text, filling red tint on hover, set apart below a hairline with a sentence saying what it replaces: Replace with the sample board.
+- **Disabled:** any button at 40% opacity with a not-allowed cursor, so a disabled primary (Restore this version at the present step) never reads as the main action.
+- **Keycap:** New card carries its shortcut, N, as a small keycap in board black at 35% on the yellow.
 - **Danger:** signal red text with no fill, padded 0 10px, filling red tint on hover: Delete in the card editor.
-- **Tools:** transparent icon buttons, 40px square or with a label, in ink grey; hover washes the background and darkens the icon to ink. On the band they are warm white with a raised board hover, and an open toggle (Under the hood) fills yellow.
+- **Tools:** transparent icon buttons, 40px square or with a label, in ink grey; hover washes the background and darkens the icon to ink. On the band they are warm white with a raised board hover, and an open toggle is outlined in yellow on the raised board with a yellow glyph, so New card stays the only solid yellow.
 - **Focus:** a 3px ring offset 2px, ink by day and yellow at night; on the band and in toasts it is always yellow.
 
 ### Cards / Containers
@@ -477,10 +482,10 @@ Lines do the structural work: 1px hairlines between columns and around cards, a 
 - **Error:** an empty card title gets a signal red border and a 600-weight red message beneath it.
 
 ### Navigation
-The band is the only navigation: wordmark, board name (click to rename), status, search, undo, redo, the History, Assistant and Under the hood toggles, and New card. The band gives way in steps so the board name keeps its room: below 1600px the status words and the History and Assistant labels go (the icons stay, with a tooltip), below 1280px the Under the hood label goes, below 960px search drops to a second row, and below 480px the wordmark shortens to its first tile. Only one side panel is open at a time. On phones a switcher above the columns names each column with its flap count; the current tab is card white with hairline sides, and tapping a tab snaps the board to that column.
+The band is the only navigation: wordmark, board name (click to rename), status, search, undo, redo, the History, Assistant and Under the hood toggles, and New card. The band gives way in steps so the board name keeps its room: below 1600px the status words go (the icons stay, with a tooltip, and a warning keeps its word), below 1440px the Under the hood label goes, below 1280px the History and Assistant labels go, below 960px search drops to a second row, and below 480px the wordmark shortens to its first tile. Only one side panel is open at a time. On phones a switcher above the columns names each column with its flap count; the current tab is card white with hairline sides, and tapping a tab snaps the board to that column.
 
 ### Split-flap tiles
-The signature component. Each character sits on its own tile: a flap charcoal face, a warm-white capital, 2px corners, 0.8em by 1.3em, 2px apart (3px in the wordmark), with a 1px split line running behind the glyph. When the value changes, each tile steps through the characters in between, 40ms a step and at most six steps, staggered left to right. The upper flap darkens as it falls on each step (a 34% black shade, rgb(0 0 0 / 0.34)), and the glyph shows yellow while it turns, settling back 220ms after its last step. A colon or full stop stands between tiles without a face. Tiles carry the wordmark, column counts, switcher counts, the saved time and the open-tab count; screen readers get the plain value instead.
+The signature component. Each character sits on its own tile: a flap charcoal face, a warm-white capital, 2px corners, 0.8em by 1.3em, 2px apart (3px in the wordmark), with a 1px split line running behind the glyph. When the value changes, each tile steps through the characters in between, 40ms a step and at most six steps, staggered left to right. The upper flap darkens as it falls on each step (a 34% black shade, rgb(0 0 0 / 0.34)), and the glyph shows yellow while it turns, settling back 220ms after its last step. A colon or full stop stands between tiles without a face. Tiles carry the wordmark, column counts, switcher counts, the saved time and the open-tab count; screen readers get the plain value instead. While a search is on, column and switcher counts show the cards that match, and a card-white line under the band says how many matched, with Clear search.
 
 ### Toast
 Board black with warm-white text, 4px corners, padded 8px 8px 8px 16px, centred at the bottom of the screen and up to 560px wide. The action, usually Undo, is 700-weight yellow text in a 40px target; the close button is band grey. Toasts sit in a polite live region.
@@ -489,7 +494,7 @@ Board black with warm-white text, 4px corners, padded 8px 8px 8px 16px, centred 
 The panel's change log, set as a timetable. A sticky board-black header row in the table head style, then one row per change: time and tab in tabular ink grey, the verb at 600 weight, the detail beneath in ink grey. Rows that came from another tab are washed in remote tint. The table scrolls inside a 4px hairline frame up to 340px tall.
 
 ### Side panels
-History, Assistant and Under the hood share one frame: card white, 420px wide, sliding over the board below 1100px. Each opens with a condensed uppercase title and a close tool, and sections sit under the 2px ink rule. Figures in History are stat tiles: a hairline box, the label in ink grey at 0.75rem and the value at 1.375rem, 600 weight.
+History, Assistant and Under the hood share one frame: card white, 400px wide docked and up to 420px sliding over the board below 1100px. Under the hood opens on the Journal, then what is saved, offline, tabs, sync, your data and the keyboard list. A chart with nothing to plot yet is replaced by one sentence saying what it will show and when. Each opens with a condensed uppercase title and a close tool, and sections sit under the 2px ink rule. Figures in History are stat tiles: a hairline box, the label in ink grey at 0.75rem and the value at 1.375rem, 600 weight.
 
 ### Charts
 Thin marks on card white: bars with 4px rounded tops anchored to the baseline, a 2px surface gap between bars and between stacked areas, a hairline baseline and no grid. Axis labels are 0.75rem ink grey at the ends only. Hovering or focusing a bar or a day shows a toast-style tooltip (board black, warm-white text) and, on the flow chart, a 1px ink crosshair. Under every chart a "Show as a table" disclosure opens the same figures as a table.
@@ -509,7 +514,7 @@ Card white, a 1px strong hairline border, 4px corners, 6px padding and the float
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep departure yellow (#f7c948) for the primary action, a card in hand, flipping tiles, open band toggles and warnings.
+- **Do** keep departure yellow (#f7c948) for the primary action, a card in hand, flipping tiles, the outline of open band toggles and warnings.
 - **Do** keep the series colours inside charts, in their fixed order, with a text label or table for every value.
 - **Do** show any count or time that can change as flap tiles or in tabular figures.
 - **Do** keep cards flat at rest: card white, a 1px hairline, 4px corners, 12px 14px padding.

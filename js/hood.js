@@ -191,13 +191,26 @@ export function createHood({ panel, toggle, getInfo, onAction, beforeOpen }) {
       : 'Not reported by this browser');
     const persistButton = panel.querySelector('[data-action="persist"]');
     if (persistButton instanceof HTMLButtonElement) persistButton.hidden = Boolean(persisted) || !navigator.storage?.persist;
+    // Until the browser promises to keep the board, a copy on disk is the safe way to keep it.
+    const exportLink = panel.querySelector('[data-persist-export]');
+    if (exportLink instanceof HTMLElement) {
+      exportLink.hidden = Boolean(persisted);
+      const asking = persistButton instanceof HTMLElement && !persistButton.hidden;
+      const lead = exportLink.firstChild;
+      if (lead) lead.textContent = asking ? ' or ' : ' ';
+      const button = exportLink.querySelector('button');
+      if (button) button.textContent = asking ? 'export a copy' : 'Export a copy';
+    }
     fact('persisted', persisted ? 'Yes. The browser will not clear it to free up space.' : 'Until the browser needs the space.');
     fact('cache', cache && cache.files
       ? `${plural(cache.files, 'file')}, ${bytes(cache.bytes)}, in cache “${cache.name}”`
       : info.worker.supported ? 'Nothing cached yet' : 'This browser has no service workers');
 
     fact('device', device ? `Device ${device}` : 'Not known');
-    fact('ops', `${plural(ops, 'change')} kept, for time travel and merging`);
+    // The first operation is the starting board itself, which the journal doesn't list as a change.
+    fact('ops', ops > 1
+      ? `The starting board and ${plural(ops - 1, 'change')}, kept for time travel and merging`
+      : 'The starting board, kept for time travel and merging');
     fact('journal-size', size
       ? `${plural(size, 'change')} kept on this device${size > JOURNAL_ROWS ? `, newest ${JOURNAL_ROWS} shown` : ''}.`
       : 'No changes yet. Move a card and it appears here.');
