@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Docket link preview</title>
+<!-- The source of og-image.png. Serve Docket (npm start), open /docs/og-image.html
+     at 1200x630 and screenshot it. It uses the app's own stylesheet and fonts. -->
+<link rel="stylesheet" href="../app.css">
+<style>
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+  body { display: block; background: var(--board); color: var(--band-ink); }
+  .card { position: relative; box-sizing: border-box; width: 1200px; height: 630px; padding: 64px 72px 56px; display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto 1fr auto; column-gap: 64px; }
+  .mark { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; }
+  .mark .flap { font-size: 3.25rem; gap: 6px; }
+  .mark .flap__cell { inline-size: 0.8em; border-radius: 3px; }
+  .copy { align-self: center; }
+  .headline { margin: 0; font: 600 3.5rem/1.02 var(--font-flap); letter-spacing: 0.04em; text-transform: uppercase; color: var(--band-ink); }
+  .sub { margin: 22px 0 0; max-width: 34ch; font: 400 1.5rem/1.4 var(--font-ui); color: var(--band-ink-2); }
+  .board { align-self: center; display: grid; gap: 18px; padding: 28px 30px; border: 1px solid var(--band-line); border-radius: 4px; background: var(--board); }
+  .row { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--band-line); }
+  .row:last-child { padding-bottom: 0; border-bottom: 0; }
+  .row__name { font: 600 2rem/1 var(--font-flap); letter-spacing: 0.06em; text-transform: uppercase; }
+  .row .flap { font-size: 2.5rem; gap: 4px; }
+  .foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font: 500 1.25rem/1 var(--font-ui); color: var(--band-ink-2); }
+  .foot strong { color: var(--band-ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="mark">
+    <span class="flap" aria-hidden="true"><span class="flap__cell">D</span><span class="flap__cell">O</span><span class="flap__cell">C</span><span class="flap__cell">K</span><span class="flap__cell">E</span><span class="flap__cell">T</span></span>
+  </div>
+  <div class="copy">
+    <p class="headline">A departures board<br>for your work</p>
+    <p class="sub">A kanban board that works offline, syncs devices with no server and rewinds every change. No account.</p>
+  </div>
+  <div class="board" aria-hidden="true">
+    <div class="row"><span class="row__name">To do</span><span class="flap"><span class="flap__cell">0</span><span class="flap__cell">4</span></span></div>
+    <div class="row"><span class="row__name">Doing</span><span class="flap"><span class="flap__cell">0</span><span class="flap__cell is-flipping">2</span></span></div>
+    <div class="row"><span class="row__name">Done</span><span class="flap"><span class="flap__cell">0</span><span class="flap__cell">3</span></span></div>
+  </div>
+  <div class="foot"><span><strong>mightyljay.github.io/Docket</strong></span><span>Plain HTML, CSS and JavaScript · no build step</span></div>
+</div>
+</body>
+</html>
