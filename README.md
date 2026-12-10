@@ -2,6 +2,11 @@
 
 A kanban board that works with no connection and no account, styled like a station departures board. Every change is saved in your browser as you make it, open tabs stay in step with each other, and an Under the hood panel shows what is stored, what is cached, how many tabs are open and a journal of every change.
 
+**Live:** https://mightyljay.github.io/Docket/
+
+<p><img src="docs/board.webp" width="960" height="825" alt="Docket on a laptop: To do and Doing columns with split-flap counts of 04 and 01, and the Under the hood panel open on its journal of the last four changes, each with its time and the tab that made it."></p>
+<p><img src="docs/phone.webp" width="270" height="550" alt="Docket on a phone: a switcher with counts for To do, Doing and Done above the To do column and its four cards."> <img src="docs/time-travel-phone.webp" width="270" height="550" alt="The time bar on a phone, stepped back to step 2 of 5, with Restore this version and Back to now."></p>
+
 Every change is also kept as an operation in a log, and the board is whatever that log adds up to. That one idea gives Docket four things most boards need a server for:
 
 - **Time travel.** Drag a slider back through every change the board has had, watch it rewind, and restore any earlier version.
@@ -9,7 +14,7 @@ Every change is also kept as an operation in a log, and the board is whatever th
 - **Flow insights.** How long cards take to finish, where they wait, what finished each day and what has been waiting longest, all worked out in the browser from the log.
 - **An assistant.** It turns notes into draft cards, breaks a card into steps and answers questions about the board. It runs on the model built into the browser where there is one, or on Claude with your own API key.
 
-Docket was built as project No. 1 of a front-end portfolio. It is plain HTML, CSS and JavaScript modules, with no framework, no build step and no runtime dependencies. The HTML, CSS and JavaScript come to 82 KB gzipped. Everything the service worker caches, fonts and icons included, is 30 files and about 390 KB.
+Docket was built as project No. 1 of a front-end portfolio. It is plain HTML, CSS and JavaScript modules, with no framework, no build step and no runtime dependencies. The HTML, CSS and JavaScript come to about 98 KB gzipped. Everything the service worker caches, fonts and icons included, is 30 files and about 400 KB.
 
 ## Try it
 
@@ -148,7 +153,7 @@ npm run test:browser
 
 `tests/browser/run.js` starts Docket on a free port and runs five suites in Chromium, each from a fresh browser profile:
 
-- `functional.cjs`: 110 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search (including counts that follow the matches and a card added while the search hides it), the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
+- `functional.cjs`: 112 checks covering adding, editing, moving and deleting cards by mouse and keyboard, undo and redo (including an Undo message that has gone stale), search (including counts that follow the matches and a card added while the search hides it), the count that appears as a title nears its limit, the column menu, renaming the board, two tabs in step, the panel and journal, export, import (including a broken file), reset, going offline then reloading, a browser that blocks storage, and Docket inside a sandboxed frame.
 - `touch.cjs`: 9 checks on a phone-sized screen with real touch events: a swipe scrolls rather than drags, press and hold drags across columns, a tap edits, and the column switcher follows.
 - `features.cjs`: 71 checks on time travel, insights, merging by sync file (both directions, and twice), linking two browsers over a real WebRTC connection, refusing to merge unrelated boards, share links, protected export, saving to a file, and the assistant on both engines (with a stand-in for the built-in model and for the Claude API, so no real request is made).
 - `regressions.cjs`: 27 checks that keep bugs found in review fixed: undo while looking at the past, undo after a merge, Enter in a dialog, one dialog replacing another, shortcuts behind a dialog, an edit saved before time travel, messages clear of the time bar, two linked devices whose boards began differently (including changes that arrive while one is deciding), and a share link built to expand to gigabytes.
@@ -159,6 +164,19 @@ The functional, touch, feature and regression suites also fail on any console er
 ### Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request: the unit tests, the cache version check and all five browser suites in Chromium. When a push to `main` passes, the workflow pushes that commit to `gh-pages`, which publishes it. The push is never forced, so if `gh-pages` has commits that `main` lacks, the deploy fails instead of discarding them.
+
+### Check it on real devices
+
+The browser suites run in desktop Chromium, so a few things need a real phone and other browsers. Use the live site, and tick each one off after a release that touches it.
+
+| Check | How | Expect |
+|---|---|---|
+| Link a phone and a laptop | Both on the same Wi-Fi. Laptop: Under the hood, Link a device. Phone: scan the code, then show the reply code to the laptop. | "Linked". A card moved on either one moves on the other within a second. |
+| Sync after time apart | Link the two, turn the phone's Wi-Fi off, change a card on each, then Save sync file on one and Merge it on the other. | Both changes are kept on both devices. |
+| Install as an app | Android Chrome: Install app. iPhone Safari: Share, Add to Home Screen. Then turn on airplane mode and open it. | It opens offline from the home screen and keeps saving. |
+| Touch drag on an iPhone | Safari: press and hold a card, drag it to another column; swipe the board sideways. | Holding picks the card up; a swipe scrolls and never drags. |
+| Firefox keeps the board | Firefox on a computer: make your first change. | Firefox asks to store data persistently. After Allow, Under the hood shows Kept: Yes. |
+| A screen reader | VoiceOver (Mac or iPhone) or NVDA (Windows): focus a card, press Space, an arrow key, then Space. | Each step is read out, ending with the card's new column. |
 
 ## Design
 

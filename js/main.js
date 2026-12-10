@@ -326,7 +326,7 @@ async function dispatch(action, { via = 'edit', label = '' } = {}) {
     result = await storage.commit(stamped, { tab, via });
   } catch (error) {
     state.pending--;
-    toast(`That change could not be saved (${error instanceof Error ? error.message : error}). The last saved board is back.`);
+    toast(`That change could not be saved. ${plainError(error)} The last saved board is back.`);
     await reload({ force: true });
     return null;
   }
@@ -530,7 +530,7 @@ async function hoodAction(action, payload) {
       board = validateBoard(await readFile(payload));
     } catch (error) {
       if (error instanceof Cancelled) return;
-      toast(`Could not import ${payload.name}: ${error instanceof Error ? lowerFirst(error.message) : error}`);
+      toast(`Could not import ${payload.name}: ${lowerFirst(plainError(error))}`);
       return;
     }
     const result = await dispatch({ type: 'board/replace', board, reason: 'import' });
@@ -558,7 +558,7 @@ async function hoodAction(action, payload) {
       if (!data || data.format !== 'docket-sync' || !Array.isArray(data.ops)) throw new Error('It is not a Docket sync file. Use Import for an exported board.');
     } catch (error) {
       if (error instanceof Cancelled) return;
-      toast(`Could not merge ${payload.name}: ${error instanceof Error ? lowerFirst(error.message) : error}`);
+      toast(`Could not merge ${payload.name}: ${lowerFirst(plainError(error))}`);
       return;
     }
     mergeFrom(data.ops, `device ${String(data.device || '?').slice(0, 16)}`, { live: false, role: 'join' });
@@ -582,7 +582,7 @@ async function hoodAction(action, payload) {
       fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
       toast(`Docket now saves the board to ${fileSave.state().name} after every change.`);
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) toast(`Could not use that file: ${error instanceof Error ? error.message : error}`);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) toast(`Could not use that file. ${plainError(error)}`);
     }
   } else if (action === 'file-resume') {
     if (await fileSave.resume()) fileSave.write(JSON.stringify(exportBoard(state.board), null, 2));
@@ -968,7 +968,7 @@ async function mergeFrom(ops, from, { live, role, root = '' }) {
   try {
     result = await storage.merge(valid, { tab, from });
   } catch (error) {
-    toast(`Could not merge the changes from ${from}: ${error instanceof Error ? error.message : error}`);
+    toast(`Could not merge the changes from ${from}. ${plainError(error)}`);
     return;
   }
   if (!result.related) {
@@ -1051,7 +1051,7 @@ async function adoptFrom(ops, from, live) {
   try {
     adopted = await storage.adopt(ops.filter(isOp), { tab, from });
   } catch (error) {
-    toast(`Could not take the board from ${from}: ${error instanceof Error ? error.message : error}`);
+    toast(`Could not take the board from ${from}. ${plainError(error)}`);
     if (live) link.disconnect();
     return false;
   }
@@ -1253,4 +1253,31 @@ function makeId() {
 /** @param {string} text */
 function lowerFirst(text) {
   return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** Plain words for the browser's own failures, by DOMException name. */
+const BROWSER_ERRORS = {
+  QuotaExceededError: 'The browser has no more room for this site.',
+  NotAllowedError: 'The browser did not allow it.',
+  SecurityError: 'The browser did not allow it.',
+  NotFoundError: 'The file is no longer there.',
+  NotReadableError: 'The file could not be read.',
+  InvalidStateError: 'The connection closed before it finished.',
+  AbortError: 'It stopped before it finished.',
+  OperationError: 'The browser could not finish it.',
+  DataError: 'The data was not in the form Docket expects.',
+};
+
+/**
+ * A sentence for a message. Docket's own errors are already written for
+ * people; the browser's (a DOMException, a TypeError) would show its
+ * technical wording, so those get plain words instead.
+ * @param {unknown} error
+ */
+function plainError(error) {
+  if (error instanceof Error && error.constructor === Error && error.message) {
+    return /[.!?]$/.test(error.message) ? error.message : `${error.message}.`;
+  }
+  const name = error instanceof Error ? error.name : '';
+  return BROWSER_ERRORS[/** @type {keyof typeof BROWSER_ERRORS} */ (name)] || 'Something went wrong in the browser.';
 }

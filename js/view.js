@@ -265,10 +265,12 @@ export function createView({ root, switcher, handlers }) {
     const notes = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'editor__notes', id: 'e-notes', name: 'notes', rows: '3', maxlength: String(LIMITS.notes), placeholder: 'Add details' }));
     const select = /** @type {HTMLSelectElement} */ (h('select', { class: 'select', id: 'e-column', name: 'column' }));
     const error = h('p', { class: 'editor__error', id: 'e-title-error', hidden: true }, 'A card needs a title.');
+    const titleCount = lengthHint(title);
     const meta = h('p', { class: 'editor__meta' });
     const form = /** @type {HTMLFormElement} */ (h('form', { class: 'editor', novalidate: true },
       h('label', { class: 'sr-only', for: 'e-title' }, 'Card title'),
       title,
+      titleCount,
       error,
       h('label', { class: 'editor__label', for: 'e-notes' }, 'Notes'),
       notes,
@@ -439,6 +441,7 @@ export function createView({ root, switcher, handlers }) {
     const form = /** @type {HTMLFormElement} */ (h('form', { class: 'composer', hidden: true },
       h('label', { class: 'sr-only', for: inputId }, 'New card title'),
       input,
+      lengthHint(input),
       h('div', { class: 'composer__actions' },
         h('button', { type: 'submit', class: 'button button--primary' }, 'Add card'),
         h('button', { type: 'button', class: 'button button--quiet', dataset: { composer: 'cancel' } }, 'Cancel'),
@@ -461,6 +464,7 @@ export function createView({ root, switcher, handlers }) {
         input.value = '';
         drafts.delete(columnId);
         autosize(input);
+        input.dispatchEvent(new Event('change'));
         const list = columnEls.get(columnId)?.querySelector('.cards');
         if (list) list.scrollTop = list.scrollHeight;
         input.focus();
@@ -761,6 +765,25 @@ export function ago(time) {
   if (abs < 3600) return relative.format(Math.round(seconds / 60), 'minute');
   if (abs < 86400) return relative.format(Math.round(seconds / 3600), 'hour');
   return relative.format(Math.round(seconds / 86400), 'day');
+}
+
+/**
+ * A count that appears under a field in its last 20 characters, so a title
+ * never stops short without saying why. The field's maxlength still holds.
+ * @param {HTMLTextAreaElement} field
+ */
+function lengthHint(field) {
+  const max = Number(field.getAttribute('maxlength')) || 0;
+  const hint = h('p', { class: 'field-count', 'aria-live': 'polite', hidden: true });
+  const update = () => {
+    const left = max - field.value.length;
+    hint.hidden = !max || left > 20;
+    setText(hint, left <= 0 ? `That is the limit: ${max} characters.` : `${left} ${left === 1 ? 'character' : 'characters'} left`);
+  };
+  field.addEventListener('input', update);
+  field.addEventListener('change', update);
+  queueMicrotask(update);
+  return hint;
 }
 
 /** @param {HTMLTextAreaElement} textarea */

@@ -736,6 +736,7 @@ html.is-dragging { -webkit-user-select: none; user-select: none; }
 .card__progress { display: block; margin-top: 6px; font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .editor__meta { margin: 0; font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .editor__meta:empty { display: none; }
+.field-count { margin: 0; color: var(--ink-2); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .editor__error { margin: 0; color: var(--danger); font-size: 0.8125rem; font-weight: 600; }
 .editor__actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
 

@@ -468,9 +468,15 @@ function hash(text) {
 }
 
 /** @returns {string} */
+/**
+ * Eight characters from Crockford's alphabet, which leaves out I, L, O and U,
+ * so two people comparing device ids never mistake a 0 for an O or a 1 for
+ * an I. 32 symbols divide 256 evenly, so every symbol is equally likely.
+ */
+const DEVICE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 function newDeviceId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 8).toUpperCase();
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (b) => DEVICE_ALPHABET[b % 32]).join('');
 }
 
 /**

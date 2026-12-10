@@ -178,6 +178,16 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     check('Escape clears search', (await a.locator('.card:not([hidden])').count()) === 7);
     check('the search line goes with it', await a.locator('#search-result').isHidden());
 
+    // A title nearing its 200-character limit says how much room is left.
+    await a.locator('.column').first().locator('.add-card').click();
+    await a.keyboard.type('x'.repeat(185));
+    const left = a.locator('.composer:not([hidden]) .field-count');
+    check('a long title shows the characters left', (await left.isVisible()) && (await left.textContent()) === '15 characters left', await left.textContent());
+    await a.keyboard.press('Control+A');
+    await a.keyboard.press('Backspace');
+    await a.keyboard.press('Escape');
+    await settle(a, 150);
+
     // A card added while a search hides it must not seem to vanish.
     await a.fill('#search', 'offline');
     await settle(a, 200);
@@ -334,6 +344,8 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
     check('Cache', facts.cache.startsWith('30 files, ') && facts.cache.endsWith(` in cache “${cacheName}”`), facts.cache);
     check('Usage', /used by this site/.test(facts.usage), facts.usage);
     check('Journal size', /changes kept on this device/.test(facts['journal-size']), facts['journal-size']);
+    // Crockford's alphabet: no I, L, O or U, so ids read back without mix-ups.
+    check('device id avoids look-alike letters', /^Device [0-9A-HJKMNP-TV-Z]{8}$/.test(facts.device), facts.device);
     await a.screenshot({ path: `${out}/hood-open.png` });
     await a.keyboard.press('Escape');
     await settle(a, 100);
